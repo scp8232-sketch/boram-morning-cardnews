@@ -2,12 +2,12 @@ name: 카드뉴스 Pages 배포 복구
 
 on:
   schedule:
-    # Seoul 06:10, 06:35; previous UTC day 21:10/21:35
     - cron: '10,35 21 * * 0-4'
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -41,19 +41,34 @@ jobs:
             exit 0
           fi
           url="https://scp8232-sketch.github.io/boram-morning-cardnews/$day/"
-          if curl -fsSL --max-time 12 "$url/morning-preview.jpg" -o /dev/null && \
-             curl -fsSL --max-time 12 "$url/medical-preview.jpg" -o /dev/null; then
+          if curl -fsSL --max-time 12 "$url/morning-preview.jpg" -o /dev/null && curl -fsSL --max-time 12 "$url/medical-preview.jpg" -o /dev/null; then
             echo 'ready=false' >> "$GITHUB_OUTPUT"
             echo '오늘자 페이지 이미 공개됨. 재배포 불필요.'
           else
             echo 'ready=true' >> "$GITHUB_OUTPUT"
-            echo '오늘자 페이지가 없어 기존 뉴스로 Pages 배포 복구.'
           fi
       - name: 저장된 뉴스만 다시 업로드
         if: steps.check.outputs.ready == 'true'
         uses: actions/upload-pages-artifact@v4
         with:
           path: docs
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: 배포 파일 조회 확인
+        if: steps.check.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..12}; do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '[.artifacts[] | select(.name == "github-pages-${{ github.run_id }}-${{ github.run_attempt }}" and .expired == false)] | length')
+            if [ "$count" = 1 ]; then exit 0; fi
+            sleep 5
+          done
+          echo '배포 파일 조회 시간 초과' >&2
+          exit 1
       - name: Pages 배포 복구
         if: steps.check.outputs.ready == 'true'
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
