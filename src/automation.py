@@ -142,11 +142,37 @@ def page(date: str, articles: list[dict], med: list[dict], weather: dict, market
             '</body></html>')
 
 
+def completed_today(date: str) -> bool:
+    """A retry must reuse a finished edition, especially after Kakao sent it."""
+    folder=DOCS/date
+    if not all((folder/name).is_file() for name in
+               ('morning.png','medical.png','morning-preview.jpg','medical-preview.jpg')):
+        return False
+    report=folder/'verification.json'
+    if report.is_file():
+        try:
+            if json.loads(report.read_text(encoding='utf-8')).get('date') == date:
+                return True
+        except (ValueError, OSError):
+            pass
+    ledger=ROOT/'data'/'sent.json'
+    try:
+        record=json.loads(ledger.read_text(encoding='utf-8')).get(date,{})
+        receipts=record.values() if isinstance(record,dict) else [record]
+        sent={kind for receipt in receipts if isinstance(receipt,list) for kind in receipt}
+        return {'morning','medical'} <= sent
+    except (ValueError, OSError):
+        return False
+
+
 def main():
     now = datetime.now(KST)
     date = now.strftime('%Y-%m-%d')
     checked = now.strftime('%H:%M')
     demo = os.environ.get('RUN_DEMO') == '1'
+    if not demo and completed_today(date):
+        print('오늘 완성본을 재사용합니다. 원고·이미지 재생성 생략: '+date)
+        return
     if demo:
         # 데모에서 2026-11-13에 확인한 발표자료를 재사용하므로 발행일도 고정.
         date, checked = '2026-11-13', '시안'
@@ -195,3 +221,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

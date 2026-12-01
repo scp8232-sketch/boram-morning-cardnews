@@ -277,11 +277,14 @@ def _medical_image(article,i):
 
 
 def draw_right_articles(im,d,articles):
-    if len(articles)<5:
-        raise ValueError('보험·의료 검증 기사 5건 미만: 발행하지 않음')
-    for i,a in enumerate(articles[:5]):
-        y=181+i*151
-        card_frame(d,y,146)
+    if not 3 <= len(articles) <= 5:
+        raise ValueError('보험·의료 검증 기사는 3~5건이어야 합니다')
+    step=755/len(articles)
+    for i,a in enumerate(articles):
+        top=181+round(i*step)
+        height=round(step)-5
+        y=top+(height-146)//2
+        card_frame(d,top,height)
         paste(_medical_image(a,i),im,798-768,y+16,135,115)
         d=ImageDraw.Draw(im)
         line(d,(183,y+13,183,y+134),'#d8e7f4',1)
@@ -323,3 +326,4 @@ def render_medical(path:Path,date:str,checked:str,articles:list[dict],demo=False
         rect(ImageDraw.Draw(im),(610,947,745,975),radius=8,fill='#c0392b')
         txt(ImageDraw.Draw(im),(616,951),'디자인 시험용',15,True,'white')
     save_img(im,path)
+

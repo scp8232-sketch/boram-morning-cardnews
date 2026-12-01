@@ -713,7 +713,14 @@ summary는 공백과 문장부호를 포함해 기본 70~110자로 작성하되,
             if status==429 and ('per day' in quota_type or 'daily' in quota_type):
                 retriable=False
             if retriable and attempt<2:
-                time.sleep(2 ** attempt)
+                # Rate limits need a real cooldown, not another request one
+                # second later. Respect the provider's Retry-After header.
+                delay = (30 * (attempt + 1)) if status == 429 else 2 ** attempt
+                try:
+                    delay = max(delay, float(reply.headers.get('Retry-After', 0)))
+                except (ValueError, TypeError, AttributeError):
+                    pass
+                time.sleep(min(90, delay))
                 continue
             raise GeminiApiRequestError(status,code,retryable=retriable) from None
         except (requests.Timeout,requests.ConnectionError) as exc:
@@ -1138,11 +1145,13 @@ def write_verified_news(candidates:dict[str,list[dict]], *, medical:bool=False) 
             break
 
     missing=[cat for cat in intended if cat not in approved]
-    if missing:
+    if missing and not (medical and len(approved) >= 3):
         report=[(cat,reasons.get(cat,'원문 검증 또는 AI 재시도 실패')) for cat in missing]
         label='보험·의료 브리핑' if medical else '아침뉴스'
         raise PublicationQualityError(label+' 검증 미통과(재시도 후): '+repr(report))
-    result=[approved[cat] for cat in intended]
+    if missing:
+        print('[보험·의료] 검증된 소식 '+str(len(approved))+'건 발행; 미확인 분야 제외: '+', '.join(missing), flush=True)
+    result=[approved[cat] for cat in intended if cat in approved]
     if has_duplicate_topics(result):
         raise PublicationQualityError('다른 분야에 사실상 동일한 사건이 중복됐습니다. 기사 재선정 필요')
     return result
@@ -1195,3 +1204,4 @@ def build_news() -> tuple[list[dict],list[dict]]:
     general=write_verified_news(collect_candidates(GENERAL_CATEGORIES),medical=False)
     med=write_verified_news(collect_candidates(MEDICAL_CATEGORIES),medical=True)
     return general, med
+
