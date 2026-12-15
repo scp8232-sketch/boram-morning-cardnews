@@ -505,7 +505,15 @@ def collect_candidates(categories: tuple[str,...], *, today: date | None=None,
     if as_of.tzinfo is None: raise ValueError('as_of must include timezone')
     today = today or as_of.astimezone(KST).date()
     out = {}
+    from pathlib import Path
     seen_urls: set[str] = set()
+    for delta in range(1,5):
+        issue = Path(__file__).resolve().parents[1]/'docs'/(today-timedelta(days=delta)).isoformat()/'verification.json'
+        if issue.is_file():
+            previous=json.loads(issue.read_text(encoding='utf-8'))
+            for item in previous.get('articles',[])+previous.get('medical',[]):
+                if item.get('url'):
+                    seen_urls.add(item['url'])
     for category in categories:
         rows = []
         for rss in FEEDS[category]:
@@ -521,11 +529,7 @@ def collect_candidates(categories: tuple[str,...], *, today: date | None=None,
             terms = CATEGORY_TERMS.get(category)
             if terms and not any(term.lower() in item['title'].lower() for term in terms):
                 continue
-            # Medical insurance changes less often than general daily news.
-            # Use a clearly dated recent release, not an invented same-day item.
-            max_days = (16 if category in ('건강보험','보험제도')
-                        else 10 if category in MEDICAL_CATEGORIES or category=='생활/문화'
-                        else 4)
+            max_days = 3 if today.weekday()==0 else 2
             if not is_recent(item['date'],max_days=max_days,now=today):
                 continue
             stamp=item.get('published_at')
@@ -561,7 +565,7 @@ def collect_candidates(categories: tuple[str,...], *, today: date | None=None,
             enriched += _fetch_verified_entries(decoded,category,
                     seen_urls | {x['url'] for x in enriched},trials=14)
         # Keep source diversity: score clear real facts, then publication date.
-        enriched.sort(key=lambda x: candidate_score(x,today), reverse=True)
+        enriched.sort(key=lambda x: (x['date'],candidate_score(x,today)), reverse=True)
         out[category] = enriched[:max_per_category]
         print(f'[원문 수집] {category}: RSS/검색 {len(rows)}건, 날짜·제목 필터 {len(plausible)}건, '
               f'언론사 직접 링크 {len(publishers)}건, Google 링크 복원 {decoded_count}건, '
@@ -578,6 +582,10 @@ def _check_details(item:dict, evidence_source:str, *, number_source:str | None=N
     if not (minimum<=len(summary)<=125): return False, f'설명 길이 {len(summary)}자(필요: {minimum}~125자), 확인된 사실을 포함해야 함'
     if not re.search(r'[가-힣]',headline+summary): return False,'한글 뉴스 문장이 아님'
     if any(x in headline+summary for x in BANNED_FILLER): return False,'공허한 상투적 표현'
+    if '위원 방문' in headline and '위문' in evidence_source:
+        return False,'위문 방문 오자'
+    if len(re.findall(r'니다[.](?=\s|$)', summary)) != 2 or not summary.endswith('니다.'):
+        return False,'두 문장의 격식체 필요'
     if '…' in headline or '...' in headline: return False,'제목이 잘림'
     h,b=normalize(headline),normalize(summary)
     if b.startswith(h) or (h and b.startswith(h[:min(25,len(h))])):
@@ -651,7 +659,7 @@ def _call_gemini(key:str, input_payload:list[dict], needed_categories:tuple[str,
 자료에 없는 사실을 추가하지 마세요. 사진 촬영·악수·행사 개최 자체보다 결정·변경·조치·영향을 우선하세요. 독립 근거가 2개 미만이면 해당 category를 생략하세요.
 headline은 18~56자이며, 누가 무엇을 했는지 구체적으로 드러나야 합니다.
 summary는 공백과 문장부호를 포함해 기본 70~110자로 작성하되, 일반 아침뉴스는 내용이 충분하면 55~125자를 허용합니다. 의료 뉴스는 70~125자를 유지합니다. 불필요한 사실로 글자 수를 채우지 마세요.
-헤드라인에서 핵심 결과를 전달하고 요약은 제목에 없는 배경·조치·수치·영향 등 새로운 사실을 전달합니다. 이미 제목에 담긴 사건 설명을 되풀이하지 마세요. 내용이 충분하면 자연스러운 1~2문장으로 편집하세요.
+헤드라인에서 핵심 결과를 전달하고 요약은 제목에 없는 배경·조치·수치·영향 등 새로운 사실을 전달합니다. 이미 제목에 담긴 사건 설명을 되풀이하지 마세요. 본문은 반드시 사실이 담긴 자연스러운 두 문장으로 쓰고 각각 합니다, 됩니다, 습니다 등 격식체로 끝내세요. 군부대 위문 방문 등 동음이의어를 문맥에 맞게 교정하세요.
 사실이 부족할 때는 분량을 채우려고 관용구를 붙이지 말고, 같은 카테고리의 다른 후보를 사용하세요.
 ‘논의가 이어집니다’, ‘추가 발표를 확인해야 합니다’, ‘중요합니다’, ‘관심이 높습니다’처럼 새 사실이 없는 문장은 절대 금지합니다.
 맞춤법, 조사, 문장 호응을 검토하고 동일 명사의 불필요한 반복을 줄이세요. 고유명사·전시명·정책명은 원문 표기를 보존하고 작품·전시 제목에는 따옴표를 사용하세요. 본문의 서술 문장은 '~습니다'체로 마무리하세요. 제목은 자연스러운 명사형을 권장합니다. 기사 제목과 본문이 같은 뜻을 반복하는 경우 새로운 사실로 교체하세요. 전시·포럼 안내는 국민 생활에 직접적인 효용이 없으면 생활/문화 분야의 다른 기사를 우선하세요. 출처명·신문사명·기사 날짜를 본문 아래에 쓰지 마세요. 헤드라인을 본문 첫머리에 다시 붙이지 마세요.
@@ -899,7 +907,7 @@ def _narrow_ai_repair(key: str, candidate: dict) -> dict | None:
     instruction=('다음 한국어 뉴스 기사에서 실제로 추출한 완결된 사실 문장 두 개만 이용해 '
        '고객에게 보여줄 요약을 작성해 주세요. 문장에 없는 일시·숫자·기관·제도·시행 여부를 만들어서는 안 됩니다. '
        '확정/제안/검토/시행을 구분하고 자극적인 해석이나 상투적인 말은 제외하세요. '
-       'headline은 18~56자, summary는 공백 포함 55~125자(보험·의료는 70~125자)이며 실제 사실 2개를 담은 자연스러운 1~2문장입니다. '
+       'headline은 18~56자, summary는 공백 포함 55~125자(보험·의료는 70~125자)이며 실제 사실 2개를 담은 각각 니다.로 마치는 자연스러운 두 문장입니다. '
        '제목을 그대로 본문 앞에 반복하지 마세요. 단 한 건에 대해 headline과 summary 두 문자열을 반드시 반환하세요. '
        '요약에 나타나는 모든 숫자는 제공된 출처 제목 또는 아래 사실 문장에 나오는 숫자여야 합니다. 원문에서 확인되지 않는 새로운 효과나 향후 일정은 추가하지 마세요. 같은 의미를 반복해서 분량을 채우지 마세요. '
        '원문 제목: '+raw_title+'\n근거1: '+source1+'\n근거2: '+source2)
@@ -1204,4 +1212,3 @@ def build_news() -> tuple[list[dict],list[dict]]:
     general=write_verified_news(collect_candidates(GENERAL_CATEGORIES),medical=False)
     med=write_verified_news(collect_candidates(MEDICAL_CATEGORIES),medical=True)
     return general, med
-
