@@ -6,7 +6,7 @@
 from __future__ import annotations
 from pathlib import Path
 from datetime import datetime
-from PIL import Image, ImageDraw, ImageFont
+from PIL import ImageChops, Image, ImageDraw, ImageFont
 import math
 import re
 
@@ -124,7 +124,7 @@ def sky_header(im, d, kind, date):
         for yy in range(graphic.height):
             fade=min(1,yy/(8*SCALE),(graphic.height-yy)/(13*SCALE))
             mp[xx,yy]=round(255*max(0,edge)*max(0,fade))
-    graphic.putalpha(mask)
+    graphic.putalpha(ImageChops.multiply(alpha,mask))
     im.alpha_composite(graphic,(x*SCALE,6*SCALE))
     d=ImageDraw.Draw(im)
     # Background artwork contains an old date pill; completely cover that region.
@@ -190,7 +190,7 @@ def draw_left_articles(im,d,articles):
 def _market_entry(m, key):
     value=m.get(key)
     if not isinstance(value,dict):
-        raise ValueError('시세 검증 실패, 발행 중단: '+key)
+        return {}
     return value
 
 
@@ -212,14 +212,14 @@ def draw_weather_market(im,d,weather,market):
     narrative=weather.get('narrative','')
     block(d,(38,768),narrative,294,5,16,24,min_size=13.3)
     valid=weather.get('cities') or {}
-    cities=['서울','부산','대구','광주']
+    cities=['서울','대전','광주','대구','부산']
     # Weather is a supplementary panel, not evidence for the news stories.
     # An unavailable city forecast must never become fabricated numbers or
     # prevent an otherwise verified news issue from being delivered.
     paste('thermometer',im,28,907,26,41)
     d=ImageDraw.Draw(im)
     for i,city in enumerate(cities):
-        x=63+72*i
+        x=58+58*i
         entry=valid.get(city)
         txt(d,(x,909),city,15,True,NAVY)
         temperatures = (isinstance(entry,dict)
@@ -228,10 +228,10 @@ def draw_weather_market(im,d,weather,market):
                         and math.isfinite(entry['lo']) and math.isfinite(entry['hi']))
         if temperatures:
             label=f'{entry["lo"]}/{entry["hi"]}°C'
-            txt(d,(x,934),label,13.7,True,NAVY)
+            txt(d,(x,934),label,min(13, 51*SCALE*13/d.textlength(label,font=f(13,True))),True,NAVY)
         else:
-            txt(d,(x,934),'확인 불가',12.2,False,MUTED)
-        if i and i<=3:line(d,(x-9,906,x-9,960),fill='#d6e4ef',width=1)
+            txt(d,(x,934),'확인 불가',11.5,False,MUTED)
+        if i:line(d,(x-4,906,x-4,960),fill='#d6e4ef',width=1)
     # Each number has independently confirmed date in verification.json and HTML source panel.
     kospi=_market_entry(market,'KOSPI')
     kosdaq=_market_entry(market,'KOSDAQ')
@@ -239,31 +239,41 @@ def draw_weather_market(im,d,weather,market):
     petrol=_market_entry(market,'휘발유')
     diesel=_market_entry(market,'경유')
     gold=_market_entry(market,'순금 24K 1돈(살 때/팔 때)')
-    txt(d,(626,713),'(증시: '+str(kospi.get('date',''))[5:].replace('-','/')+')',11.2,False,MUTED)
-    # labels and values fit one column; image is reviewed before publication.
-    def market_row(y,label,val,change=None):
-        txt(d,(378,y),label,16.8,True,NAVY)
-        txt(d,(484,y),val,17.6,True,NAVY)
-        if change is not None:
-            color='#e04039' if float(change)>=0 else '#2376b2'
-            c=f'{float(change):+.2f}%'
-            txt(d,(650,y+2),c,13.0,True,color)
-    market_row(750,'코스피',_num(kospi['value']),kospi.get('change'))
-    market_row(784,'코스닥',_num(kosdaq['value']),kosdaq.get('change'))
-    market_row(818,'원/달러',_num(usd['value'])+'원')
-    line(d,(375,844,738,844),'#e2eaf1')
-    paste('fuel',im,378,850,31,51)
+    def stamp(entry):
+        return str(entry.get('date') or '')[5:].replace('-','/')
+    def price(entry, key='value', digits=2, suffix='원'):
+        v=entry.get(key)
+        if not isinstance(v,(int,float)) or not math.isfinite(v) or v<=0:
+            return '확인 불가'
+        return _num(v,digits)+suffix
+    def row(y,label,entry,unit=''):
+        txt(d,(374,y),label,15.5,True,NAVY)
+        txt(d,(472,y),price(entry,suffix=unit),16.3,True,NAVY)
+        if entry.get('change') is not None:
+            ch=entry['change']
+            txt(d,(599,y+2),f'{ch:+.2f}%',12,True,'#e04039' if ch>=0 else '#2376b2')
+        elif unit and entry:
+            txt(d,(599,y+2),'주간 종가',11.5,False,MUTED)
+        txt(d,(687,y+2),stamp(entry),11.5,False,MUTED)
+    row(754,'코스피',kospi)
+    row(784,'코스닥',kosdaq)
+    row(814,'원/달러',usd,'원')
+    line(d,(375,842,738,842),'#e2eaf1')
+    paste('fuel',im,375,849,31,48)
+    paste('gold',im,375,917,32,35)
     d=ImageDraw.Draw(im)
-    txt(d,(414,849),'휘발유(L)',15,True,NAVY)
-    txt(d,(538,850),f'{float(petrol["value"]):,.1f}원',16,True,NAVY)
-    txt(d,(414,875),'경유(L)',15,True,NAVY)
-    txt(d,(538,875),f'{float(diesel["value"]):,.1f}원',16,True,NAVY)
-    line(d,(375,908,738,908),'#e2eaf1')
-    paste('gold',im,380,917,32,35)
-    d=ImageDraw.Draw(im)
-    txt(d,(417,915),'금(1돈)',14.5,True,NAVY)
-    txt(d,(493,914),f'살 때 {int(gold["buy"]):,}원',13.5,True,NAVY)
-    txt(d,(493,939),f'팔 때 {int(gold["sell"]):,}원',13.5,True,NAVY)
+    for y,label,entry in [(846,'휘발유',petrol),(873,'경유',diesel)]:
+        txt(d,(414,y),label,14.5,True,NAVY)
+        txt(d,(494,y),price(entry,suffix='원/L'),14.5,True,NAVY)
+        txt(d,(608,y+2),'전국 평균',11,False,MUTED)
+        txt(d,(687,y+2),stamp(entry),11.5,False,MUTED)
+    line(d,(375,901,738,901),'#e2eaf1')
+    txt(d,(414,907),'순금 1돈',14,True,NAVY)
+    txt(d,(414,933),'3.75g',12,False,MUTED)
+    txt(d,(483,907),'살 때 '+price(gold,'buy',0),13.5,True,NAVY)
+    txt(d,(483,933),'팔 때 '+price(gold,'sell',0),13.5,True,NAVY)
+    txt(d,(675,907),stamp(gold),11.5,False,MUTED)
+    txt(d,(622,936),'살 때 부가세 포함' if '부가세 포함' in gold.get('vat','') else '부가세 확인 불가',11.5,False,MUTED)
 
 
 def _medical_image(article,i):
@@ -326,4 +336,3 @@ def render_medical(path:Path,date:str,checked:str,articles:list[dict],demo=False
         rect(ImageDraw.Draw(im),(610,947,745,975),radius=8,fill='#c0392b')
         txt(ImageDraw.Draw(im),(616,951),'디자인 시험용',15,True,'white')
     save_img(im,path)
-
