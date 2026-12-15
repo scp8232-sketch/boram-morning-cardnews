@@ -106,10 +106,12 @@ def send_one(token: str, title: str, image_url: str, original_url: str, date: st
                 data={'template_object': json.dumps(template, ensure_ascii=False, separators=(',', ':'))},
                 timeout=(12, 25))
             break
-        except (requests.ConnectTimeout, requests.ConnectionError) as exc:
+        except requests.ConnectTimeout as exc:
             if attempt == 2:
                 raise RuntimeError('카카오 메시지 연결이 세 차례 실패했습니다.') from exc
             time.sleep((6, 15)[attempt])
+    if response is not None and response.status_code >= 500:
+        raise requests.ConnectionError('카카오 전송 결과 확인 필요')
     if response is None:
         raise RuntimeError('카카오 메시지 API 응답을 받지 못했습니다.')
     if response.status_code != 200:
@@ -170,20 +172,37 @@ def main():
         print(f'오늘자 두 카드 이미 전송 완료: {date}. 재발송 생략.')
         return
     print(f'하루 1회 발송 / 발행일: {date} / 남은 카드: {sorted(known_cards-completed)}')
+    unresolved = day_record.get('unconfirmed', {})
+    if not isinstance(unresolved,dict):
+        raise RuntimeError('결과 미확인 기록 형식 오류')
+    if known_cards - completed <= set(unresolved):
+        raise RuntimeError('이전 전송 결과 불명. API 성공 여부 확인 전 재발송 보류')
     token = refreshed_access_token()
     for key, title in [('morning', '이보람의 MORNING POST'), ('medical', '보험·의료 브리핑')]:
-        if key in completed:
+        if key in completed or key in unresolved:
             continue
         original_url = urljoin(base.rstrip('/')+'/', f'{date}/{key}.png')
         preview_url = urljoin(base.rstrip('/')+'/', f'{date}/{key}-preview.jpg')
+        wait_page(original_url)
         wait_page(preview_url)
-        send_one(token, title, preview_url, original_url, date)
+        try:
+            send_one(token, title, preview_url, original_url, date)
+        except (requests.RequestException, ValueError, AttributeError):
+            unresolved[key] = os.environ.get('GITHUB_RUN_ID','unknown')
+            day_record['unconfirmed'] = unresolved
+            sent[date] = day_record
+            SENT_FILE.parent.mkdir(parents=True, exist_ok=True)
+            SENT_FILE.write_text(json.dumps(sent, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+            print(f'::error::{key} 발송 결과 불명. 확인 전 자동 재시도 차단', flush=True)
+            continue
         completed.add(key)
         day_record[delivery_id] = sorted(completed)
         sent[date] = day_record
         SENT_FILE.parent.mkdir(parents=True, exist_ok=True)
         SENT_FILE.write_text(json.dumps(sent, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
         print(f'{title} 발송 API 성공 ({delivery_id})')
+    if completed != known_cards:
+        raise RuntimeError('발송 결과 미확인 카드가 있습니다. 중복 방지를 위해 확인이 필요합니다.')
     print('카카오 API 발송 완료. 실제 카카오톡 수신은 본인 채팅에서 확인하세요.')
 
 
