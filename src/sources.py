@@ -126,17 +126,19 @@ def weather_sentence(cities: dict) -> str:
     valid = {name: obj for name, obj in cities.items() if obj}
     if not valid:
         return '주요 도시의 날씨 예보를 확인하지 못했습니다.'
-    groups: dict[str, list[str]] = {}
-    for city, data in valid.items():
-        groups.setdefault(data['condition'], []).append(city)
-    parts = []
-    for condition, members in sorted(groups.items(), key=lambda t: -len(t[1]))[:2]:
-        members_txt = '·'.join(members[:3]) + (' 등' if len(members) > 3 else '')
-        ending = '예상됩니다' if condition in ('비', '눈', '안개') else '전망입니다'
-        parts.append(f'{members_txt}은 {condition}이 {ending}')
-    lo = min(int(v['lo']) for v in valid.values())
-    hi = max(int(v['hi']) for v in valid.values())
-    return f"주요 도시 전망은 {'; '.join(parts)}. 아침 최저는 {lo}℃ 안팎, 낮 최고는 {hi}℃까지 오르겠습니다."
+    phrases = {'비':'비가 내리겠습니다', '눈':'눈이 내리겠습니다',
+               '안개':'안개가 끼겠습니다', '맑음':'맑겠습니다',
+               '흐림':'흐리겠습니다', '구름 조금':'가끔 구름이 끼겠습니다',
+               '구름 많음':'구름이 많겠습니다'}
+    groups = {}
+    for city, entry in valid.items():
+        groups.setdefault(entry['condition'], []).append(city)
+    cond, names = max(groups.items(), key=lambda pair: len(pair[1]))
+    area = '전국 주요 5개 도시' if len(names)==5 else '·'.join(names)
+    lo = min(v['lo'] for v in valid.values())
+    hi = max(v['hi'] for v in valid.values())
+    return (f"{area}에서는 {phrases.get(cond,'예보를 확인하기 어렵습니다')}. "
+            f"주요 도시의 아침 최저기온은 {lo}℃, 낮 최고기온은 {hi}℃입니다.")
 
 
 def weather_today() -> dict:
@@ -152,12 +154,14 @@ def weather_today() -> dict:
             }, headers=UA, timeout=TIMEOUT)
             r.raise_for_status()
             data = r.json()['daily']
+            if data['time'][0] != out['date']:
+                raise ValueError('다른 날짜의 예보')
             code = int(data['weather_code'][0])
             out['cities'][name] = {
                 'lo': round(data['temperature_2m_min'][0]), 'hi': round(data['temperature_2m_max'][0]),
                 'rain': data['precipitation_probability_max'][0], 'condition': condition_from_code(code),
             }
-        except (requests.RequestException, KeyError, ValueError, IndexError, TypeError):
+        except (requests.RequestException, KeyError, ValueError, IndexError, TypeError, OverflowError):
             out['cities'][name] = None
     out['narrative'] = weather_sentence(out['cities'])
     return out
@@ -175,7 +179,7 @@ def yahoo_last_two(symbol: str) -> dict | None:
             return None
         (t_prev, prev), (t_last, last) = vals[-2:]
         day = datetime.fromtimestamp(t_last, KST).strftime('%Y-%m-%d')
-        if not recent(day, age=7):
+        if day != previous_weekday():
             return None
         return {'value': float(last), 'change': float((last / prev - 1) * 100) if prev else 0.,
                 'date': day, 'source': 'Yahoo Finance 참고시세',
@@ -201,7 +205,7 @@ def opinet_api_prices(api_key: str) -> dict:
         day = str(entry['TRADE_DT']).replace('-', '')
         day = f'{day[:4]}-{day[4:6]}-{day[6:8]}'
         price = float(str(entry['PRICE']).replace(',', ''))
-        if recent(day, age=4) and 300 < price < 4000:
+        if recent(day, age=1) and 300 < price < 4000:
             out[key] = {'value': price, 'date': day, 'unit': '원/L', 'source': '오피넷 전국 평균',
                         'source_url': 'https://www.opinet.co.kr/user/dopospdrg/dopOsPdrgSelect.do'}
     return out
@@ -225,7 +229,7 @@ def opinet_public_prices() -> dict:
             petrol, diesel = float(tds[2].replace(',', '')), float(tds[3].replace(',', ''))
         except (ValueError, IndexError):
             continue
-        if recent(day, age=4) and 300 < petrol < 4000 and 300 < diesel < 4000:
+        if recent(day, age=1) and 300 < petrol < 4000 and 300 < diesel < 4000:
             rows.append((day, petrol, diesel))
     if not rows:
         text = soup.get_text(' ', strip=True)
@@ -233,7 +237,7 @@ def opinet_public_prices() -> dict:
         for m in re.finditer(pattern, text):
             day = f'{int(m[1]):04d}-{int(m[2]):02d}-{int(m[3]):02d}'
             petrol, diesel = float(m[5].replace(',', '')), float(m[6].replace(',', ''))
-            if recent(day, age=4) and 300 < petrol < 4000 and 300 < diesel < 4000:
+            if recent(day, age=1) and 300 < petrol < 4000 and 300 < diesel < 4000:
                 rows.append((day, petrol, diesel))
     if not rows:
         return {}
@@ -268,6 +272,7 @@ def gold_prices() -> dict | None:
         r.raise_for_status()
         soup = BeautifulSoup(r.text, 'html.parser')
         results = []
+        vat = '살 때 부가세 포함 기준' if re.search(r'(부가세|부가가치세|VAT)\s*포함', soup.get_text(' ', strip=True), re.I) else '확인 불가'
         for tr in soup.select('tr'):
             cells = [td.get_text(' ', strip=True) for td in tr.select('td')]
             if len(cells) < 3:
@@ -276,7 +281,7 @@ def gold_prices() -> dict | None:
             if not dm:
                 continue
             day = f'{today_kst().year}-{int(dm[1]):02d}-{int(dm[2]):02d}'
-            if not recent(day, age=4):
+            if not recent(day, age=1):
                 continue
             try:
                 buy = int(re.search(r'([\d,]{5,})', cells[1]).group(1).replace(',', ''))
@@ -288,7 +293,7 @@ def gold_prices() -> dict | None:
         if results:
             day, buy, sell = max(results)
             return {'buy': buy, 'sell': sell, 'date': day, 'unit': '원/1돈(3.75g)',
-                    'source': '금 시세 코리아 고시 집계', 'source_url': url, 'vat': '살 때 부가세 포함 기준'}
+                    'source': '금 시세 코리아 고시 집계', 'source_url': url, 'vat': vat}
     except requests.RequestException:
         pass
     # 공개 표가 없으면 실시간 시세 페이지의 기준일·소비자 가격을 읽는다.
@@ -303,23 +308,90 @@ def gold_prices() -> dict | None:
         if dm and bm and sm:
             day = f'{int(dm[1]):04d}-{int(dm[2]):02d}-{int(dm[3]):02d}'
             buy, sell = int(bm[1].replace(',', '')), int(sm[1].replace(',', ''))
-            if recent(day, age=4) and 200_000 <= sell <= buy <= 2_000_000:
+            if recent(day, age=1) and 200_000 <= sell <= buy <= 2_000_000:
                 return {'buy': buy, 'sell': sell, 'date': day, 'unit': '원/1돈(3.75g)',
                         'source': '금 시세 코리아 고시 집계', 'source_url': fallback_url,
-                        'vat': '살 때 부가세 포함 기준'}
+                        'vat': '살 때 부가세 포함 기준' if re.search(r'(부가세|부가가치세|VAT)\s*포함',text,re.I) else '확인 불가'}
     except requests.RequestException:
         pass
     return None
 
 
+def previous_weekday():
+    d = today_kst() - timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d.isoformat()
+
+
+def index_close(code):
+    """Prefer dated Seoul closes. Never guess a holiday or relabel stale data."""
+    url = f'https://m.stock.naver.com/api/index/{code}/price'
+    try:
+        response = requests.get(url, params={'pageSize':10,'page':1}, headers=UA, timeout=TIMEOUT)
+        response.raise_for_status()
+        target = previous_weekday()
+        prices = {date.fromisoformat(row['localTradedAt']).isoformat():
+                  float(str(row['closePrice']).replace(',', '')) for row in response.json()}
+        earlier = [d for d in prices if d < target]
+        close = prices[target]
+        if not 0 < close < 1000000:
+            raise ValueError('잘못된 종가')
+        result = {'value': close, 'date': target, 'source': '네이버 증권 종가', 'source_url': url}
+        if earlier and 0 < prices[max(earlier)] < 1000000:
+            result['change'] = (close/prices[max(earlier)]-1)*100
+        return result
+    except (requests.RequestException, KeyError, TypeError, ValueError, IndexError):
+        return yahoo_last_two({'KOSPI':'^KS11','KOSDAQ':'^KQ11'}[code])
+
+
+def session_fx():
+    """Look for a dated daytime close, never label an offshore quote as Seoul close."""
+    from .editorial import feed_articles, fetch_fulltext, _decode_google_rows
+    day = previous_weekday()
+    try:
+        query = quote('원 달러 환율 주간 종가 마감 when:4d')
+        rows = feed_articles('https://news.google.com/rss/search?q='+query+'&hl=ko&gl=KR&ceid=KR:ko')
+        rows = [r for r in rows if r['date']==day and '환율' in r['title']
+                and '야간' not in r['title'] and '마감' in r['title']]
+        direct = [r for r in feed_articles('https://www.yna.co.kr/rss/economy.xml')
+                  if r['date']==day and '환율' in r['title'] and '야간' not in r['title']]
+        for row in direct[:3] + _decode_google_rows(rows, limit=4):
+            body = fetch_fulltext(row['url'])
+            for sentence in re.split(r'(?<![0-9])[.]|[\n]', body):
+                if not re.search(r'주간\s*(?:거래|종가)|오후\s*3시\s*30분|15:30', sentence):
+                    continue
+                if not re.search('환율|달러',sentence) or '야간' in sentence:
+                    continue
+                match = re.search(r'(?<![\d,.])(\d,?\d{3}(?:\.\d{1,2})?)원(?:에|으로|으로서|을|에서|으로)?[^.]{0,18}(?:마감|마쳤|마쳤다|거래를 마|장을 마)',sentence)
+                if match and match[1].replace(',','') in row['title'].replace(',',''):
+                    return dict(value=float(match[1].replace(',','')),date=day,source='서울 주간 종가',source_url=row['url'])
+    except (requests.RequestException, KeyError, TypeError, ValueError, IndexError, RuntimeError):
+        pass
+    return None
+
+
 def market_data() -> dict:
-    market = {
-        'KOSPI': yahoo_last_two('^KS11'),
-        'KOSDAQ': yahoo_last_two('^KQ11'),
-        'USD/KRW': yahoo_last_two('KRW=X'),
-        '휘발유': None, '경유': None, '순금 24K 1돈(살 때/팔 때)': None,
-    }
-    fuels = fuel_prices()
-    market.update(fuels)
-    market['순금 24K 1돈(살 때/팔 때)'] = gold_prices()
-    return market
+    from concurrent.futures import ThreadPoolExecutor
+    result = dict.fromkeys(('KOSPI','KOSDAQ','USD/KRW','휘발유','경유','순금 24K 1돈(살 때/팔 때)'))
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        jobs = {executor.submit(index_close, k): k for k in ('KOSPI','KOSDAQ')}
+        jobs[executor.submit(session_fx)] = 'USD/KRW'
+        jobs[executor.submit(fuel_prices)] = 'fuel'
+        jobs[executor.submit(gold_prices)] = '순금 24K 1돈(살 때/팔 때)'
+        for task, key in jobs.items():
+            try:
+                data = task.result()
+                if key == 'fuel':
+                    result.update(data)
+                else:
+                    result[key] = data
+            except Exception as exc:
+                print('시세 확인 불가', key, type(exc).__name__)
+    for key, item in result.items():
+        if item and not (item['date']==previous_weekday() if key in ('KOSPI','KOSDAQ','USD/KRW')
+                         else recent(item['date'], age=1)):
+            result[key] = None
+        if not result[key]:
+            print('::warning::기준일 시세 확인 불가 - '+key)
+    return result
