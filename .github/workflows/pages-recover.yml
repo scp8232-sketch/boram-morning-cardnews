@@ -41,11 +41,23 @@ jobs:
             exit 0
           fi
           url="https://scp8232-sketch.github.io/boram-morning-cardnews/$day/"
-          if curl -fsSL --max-time 12 "$url/morning-preview.jpg" -o /dev/null && curl -fsSL --max-time 12 "$url/medical-preview.jpg" -o /dev/null; then
+          # Existing URLs may contain an obsolete edition after corrections.
+          # Confirm public bytes match the current main branch before skipping.
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          same=true
+          for name in morning.png medical.png morning-preview.jpg medical-preview.jpg index.html; do
+            if ! curl -fsSL --max-time 15 "${url}${name}" -o "$tmp/$name" || ! cmp -s "docs/$day/$name" "$tmp/$name"; then
+              same=false
+              break
+            fi
+          done
+          if [ "$same" = true ]; then
             echo 'ready=false' >> "$GITHUB_OUTPUT"
-            echo '오늘자 페이지 이미 공개됨. 재배포 불필요.'
+            echo '오늘자 공개 카드와 저장된 완성본 일치. 재배포 불필요.'
           else
             echo 'ready=true' >> "$GITHUB_OUTPUT"
+            echo '오늘자 공개 파일 미확인 또는 내용 불일치. 재배포합니다.'
           fi
       - name: 저장된 뉴스만 다시 업로드
         if: steps.check.outputs.ready == 'true'
@@ -72,3 +84,4 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+
