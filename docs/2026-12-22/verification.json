@@ -1,268 +1,166 @@
 {
   "date": "2026-12-22",
-  "checked": "06:09",
+  "checked": "06:15",
   "articles": [
     {
       "category": "정치",
-      "title": "국회, 대법원장 탄핵소추 후 첫 본회의…국힘, 필리버스터 예고",
-      "headline": "국회, 대법원장 탄핵소추 후 첫 본회의 열고 일몰법안 처리 추진",
-      "summary": "더불어민주당 주도로 열리는 본회의에서 청해부대와 아크부대 파견 연장 동의안 의결을 추진합니다. 국민의힘은 국회 전면 보이콧의 연장선으로 법안 찬반과 상관없는 필리버스터를 예고했습니다.",
-      "date": "2026-12-22",
-      "source": "yna.co.kr",
-      "url": "https://www.yna.co.kr/view/AKR20261221167800001",
-      "fact_proofs": [
-        {
-          "quote": "민주당은 이날 본회의에서 기업구조조정촉진법·예금자보호법·청년고용촉진특별법 개정안 등 일몰을 앞둔 법안과 함께, 청해부대·아크부대 파견 기간을 1년 연장하는 동의안 의결을 추진하고 있다."
-        },
-        {
-          "quote": "국민의힘은 대법원장 탄핵소추 이후 국회 전면 보이콧의 연장선으로 법안 찬반과 상관없는 필리버스터(무제한 토론을 통한 합법적 의사진행 방해)를 예고했다."
-        }
-      ],
-      "fact_content_hash": "e372e7af6285beaf"
+      "headline": "국회, 일몰 법안 처리 앞두고 여야 대치",
+      "summary": "민주당은 오늘 본회의에서 일몰 시한이 임박한 9건의 법안을 상정해 처리할 예정입니다. 국민의힘은 대법원장 탄핵소추에 반발해 필리버스터를 예고했으며 대상 법안은 당일 결정할 방침입니다.",
+      "urls": [
+        "https://www.news1.kr/politics/assembly/6394321",
+        "https://www.yna.co.kr/view/AKR20261221157051001"
+      ]
     },
     {
       "category": "경제",
-      "title": "생산자물가 4개월 만에 하락…한은 \"물가 상승 압력 여전\"",
-      "headline": "생산자물가 4개월 만에 하락 전환",
-      "summary": "지난달 생산자물가는 농림수산품과 공산품 가격이 내려 4개월 만에 하락세를 기록했습니다. 다만 한국은행은 중간재 가격 수준이 높아 향후 소비자물가를 끌어올릴 압력으로 작용할 것으로 내다봤습니다.",
-      "date": "2026-12-22",
-      "source": "yna.co.kr",
-      "url": "https://www.yna.co.kr/view/AKR20261221149700002",
-      "fact_proofs": [
-        {
-          "quote": "(서울=연합뉴스) 채새롬 기자 = 지난달 생산자물가가 농림수산품과 공산품, 서비스 가격의 동반 하락으로 4개월 만에 내림세로 돌아섰다."
-        },
-        {
-          "quote": "하지만 한국은행은 석유·화학제품 등 중간재 가격이 여전히 높은 수준을 유지하고 있어 그동안 누적된 비용 상승 압력이 향후 소비자물가를 끌어올리는 요인으로 작용할 것으로 내다봤다."
-        }
-      ],
-      "fact_content_hash": "3ce8454b9d77d4b3"
+      "headline": "코스피 5,290선 회복…기관 매수세",
+      "summary": "21일 코스피와 코스닥은 각각 2.72%, 1.64% 상승했습니다. 기관의 순매수와 반도체·자동차주 강세가 코스피 반등을 이끌었고 원·달러 주간 종가는 1,332.40원에 마감했습니다.",
+      "urls": [
+        "https://www.hanyangeconomy.com/news/articleView.html?idxno=80266",
+        "https://www.newsis.com/view/NISI20261221_0021575955"
+      ]
     },
     {
       "category": "사회",
-      "title": "서울시, 잔류농약 검사 475→500종 확대…먹거리 안전망 강화",
-      "headline": "서울시, 잔류농약 검사항목 500종으로 확대",
-      "summary": "서울시 보건환경연구원은 내년 1월부터 농산물 잔류농약 검사항목을 기존 475종에서 500종으로 확대합니다. 이번 조치는 기상이변 등 환경 속에서 미량의 유해 성분을 미리 걸러내기 위한 선제 대응입니다.",
-      "date": "2026-12-22",
-      "source": "yna.co.kr",
-      "url": "https://www.yna.co.kr/view/AKR20261221149300004",
-      "fact_proofs": [
-        {
-          "quote": "(서울=연합뉴스) 김동규 기자 = 서울시 보건환경연구원은 내년 1월부터 잔류 농약 검사항목을 기존 475종에서 500종으로 확대한다고 22일 밝혔다."
-        },
-        {
-          "quote": "이번 조치는 기상이변 등으로 농약 사용이 다양해지는 환경 속에서 눈에 보이지 않는 미량의 유해 성분까지 미리 걸러내 시민의 식탁 안전을 지키기 위한 선제 대응이라고 연구원은 설명했다."
-        }
-      ],
-      "fact_content_hash": "ccc5fbe524879e90"
+      "headline": "금융 취약계층에 복지 지원 안내 확대",
+      "summary": "복지부와 금감원은 95개 금융사와 협력해 대출·채무조정 신청이 거절된 취약 고객에게 복지위기 알림 앱을 안내합니다. 준비된 금융사부터 시작해 내년 1월 본격 운영할 계획입니다.",
+      "urls": [
+        "https://www.yna.co.kr/view/AKR20261221046800002",
+        "https://www.mt.co.kr/finance/2026/12/21/2026122109453265772"
+      ]
     },
     {
       "category": "국제",
-      "title": "\"아시아·유럽 안보 뗄 수 없다\"…유럽도 북중러 밀착 경계",
-      "headline": "프랑스·일본 전문가 토론회서 북중러 밀착 경계",
-      "summary": "유럽에서 북한을 러시아의 우크라이나 전쟁을 떠받치는 행위자로 보는 시각이 자리 잡아가고 있습니다. 프랑스 파리에서 열린 토론회에서는 인도·태평양과 유럽의 안보는 분리할 수 없다는 진단이 나왔습니다.",
-      "date": "2026-12-22",
-      "source": "yna.co.kr",
-      "url": "https://www.yna.co.kr/view/AKR20261222004200081",
-      "fact_proofs": [
-        {
-          "quote": "유럽에서 북한을 더 이상 먼 한반도에 국한된 문제가 아니라 러시아의 우크라이나 전쟁을 떠받치는 행위자로 보는 시각이 자리 잡아가고 있다."
-        },
-        {
-          "quote": "21일(현지시간) 프랑스 파리에서 열린 프랑스·일본 전문가 토론회에서는 북·중·러 밀착을 두고 \"인도·태평양과 유럽의 안보는 분리할 수 없다\"는 진단이 나왔다."
-        }
-      ],
-      "fact_content_hash": "3282369ff911c5ad"
+      "headline": "미국, 일본에 방위비 추가 증액 요구",
+      "summary": "미국 국방부는 일본의 안보 전략 개정을 환영한 뒤 동맹국의 방위비 확대가 필요하다는 입장을 다시 밝혔습니다. 일본은 2031회계연도까지 관련 지출을 GDP의 3% 수준으로 늘릴 계획입니다.",
+      "urls": [
+        "https://www.news1.kr/world/northeast-asia/6393724",
+        "https://www.hani.co.kr/arti/international/international_general/1292980.html"
+      ]
     },
     {
       "category": "생활/문화",
-      "title": "승객들 서서 가는데 두 자리 차지하고 '쿨쿨'…출근길 버스서 눈살",
-      "headline": "출근길 만원 버스에서 좌석 두 개를 차지하고 누워 잠을 잔 승객이 포착됐습니다",
-      "summary": "사회관계망서비스(SNS)를 통해 전해진 당시 상황은 많은 이들의 눈살을 찌푸리게 만들었습니다. 승객들이 서서 가는 혼잡한 출근길 버스 내부에서 벌어진 일입니다.",
-      "date": "2026-12-22",
-      "source": "newsis.com",
-      "url": "https://www.newsis.com/view/NISX20261221_0003917361",
-      "fact_proofs": [
-        {
-          "quote": "[서울=뉴시스] 출근길 버스에서 한 여성이 좌석 두 개를 차지한 채 누워 잠을 자고 있었다는 사연이 전해졌다."
-        },
-        {
-          "quote": "(사진 = 사회관계망서비스(SNS) 캡처) 2026.12.21."
-        }
-      ],
-      "fact_content_hash": "2cc44e8c0f25e851"
+      "headline": "DDP 겨울 빛 축제…31일까지 진행",
+      "summary": "서울 동대문디자인플라자에서는 지난 17일부터 시작된 겨울 빛 축제가 31일까지 이어지며, 외벽에 미디어아트 작품을 상영합니다. 올해 마지막 날에는 새해맞이 카운트다운 행사도 열립니다.",
+      "urls": [
+        "https://news.seoul.go.kr/culture/archives/535603",
+        "https://www.cnbnews.com/news/articleView.html?idxno=1029174",
+        "https://www.careyounews.org/news/articleView.html?idxno=13107"
+      ]
     }
   ],
   "medical": [
     {
-      "category": "건강보험",
-      "title": "\"백수가 자존심이 왜 필요해\"…처가살이 사위 울린 장모의 '과한 호의'",
-      "headline": "사업 실패로 처가살이를 시작한 30대 남성의 사연이 소개됐습니다",
-      "summary": "사업에 실패한 후 처가살이를 시작한 30대 남성이 장모의 과도한 관심과 간섭으로 인해 분가를 고민하는 사연이 소개됐습니다. 영화 어벤져스 둠스데이가 개봉한 지난 16일 서울 시내의 한 영화관에 관련 홍보물이 게시됐습니다.",
-      "date": "2026-12-22",
-      "source": "newsis.com",
-      "url": "https://www.newsis.com/view/NISX20261221_0003916816",
-      "fact_proofs": [
-        {
-          "quote": "[서울=뉴시스] 사업 실패 후 처가살이를 시작한 30대 남성이 장모의 과도한 관심과 간섭에 지쳐 분가를 고민하게 된 사연이 소개됐다."
-        },
-        {
-          "quote": "(사진=JTBC '사건반장' 캡처) [서울=뉴시스] 영화 '어벤져스: 둠스데이'가 개봉한 지난 16일 서울 시내 한 영화관에 홍보물이 게시돼 있다."
-        }
-      ],
-      "fact_content_hash": "2deae4cc7eee5249",
-      "selection_mode": "grounded_two_fact_rewrite"
-    },
-    {
       "category": "보험제도",
-      "title": "정부, 과잉진료 억제 제도 도입했는데…보험료 또 오르나",
-      "headline": "실손의료보험과 자동차보험 내년 보험료 인상 전망",
-      "summary": "정부가 도수치료 등 비급여 관리를 강화하고 자동차보험 제도를 개선했음에도 누적 적자를 이유로 보험사들이 추가 인상을 추진하고 있습니다. 업계에서는 내년 실손보험료가 전 세대 평균 8~9% 인상될 것으로 예상하고 있습니다.",
-      "date": "2026-12-21",
-      "source": "뉴스핌",
-      "url": "https://www.newspim.com/news/view/20261221000789",
-      "fact_proofs": [
-        {
-          "quote": "[서울=뉴스핌] 이윤애 기자 = 과잉진료를 억제하기 위한 제도 개선에도 내년 실손의료보험과 자동차보험 보험료가 나란히 오를 전망이다."
-        },
-        {
-          "quote": "업계에서는 내년 실손보험료가 전 세대 평균 8~9% 인상될 것으로 예상하고 있다."
-        }
-      ],
-      "fact_content_hash": "c40b83c0a5eb59df"
+      "headline": "내년 실손보험료 평균 8~9% 인상 전망",
+      "summary": "보험업계는 내년 실손보험료가 전 세대 평균 8~9% 오를 것으로 전망하며 자동차보험료 인상도 검토 중입니다. 갱신을 앞두고 가입한 보험의 갱신일과 보장 범위를 미리 살펴보면 좋겠습니다.",
+      "urls": [
+        "https://search.newspim.com/news/view/20261221000789",
+        "https://www.khan.co.kr/article/202612201431001"
+      ]
     },
     {
       "category": "보건정책",
-      "title": "국립의대 놓친 서남권에 전남대병원 분원…갈 길은 '첩첩산중'",
-      "headline": "전남광주통합특별시 서남권 발전 위해 전남대병원 목포 분원 건립 추진",
-      "summary": "전남대병원은 최근 3년간 1천453억원의 누적 적자를 기록해 재원 조달이 최우선 과제로 꼽힙니다. 의사 충원율이 75.4%에 그쳐 향후 의료인력 수급 문제도 큰 장애물로 작용할 전망입니다.",
-      "date": "2026-12-21",
-      "source": "yna.co.kr",
-      "url": "https://www.yna.co.kr/view/AKR20261221030800054",
-      "fact_proofs": [
-        {
-          "quote": "2033년 개원을 목표로 하는 전남대병원 목포 분원 건립의 최우선 과제는 재원 조달이다."
-        },
-        {
-          "quote": "공공기관 경영정보 공개시스템(알리오·ALIO)에 따르면 전남대병원은 2023년 236억원, 2024년 685억원, 지난해 532억원 등 최근 3년간 1천453억원의 누적 적자를 기록했다."
-        }
-      ],
-      "fact_content_hash": "e6c467004bee1998"
+      "headline": "목포 전남대병원 분원 건립 검토",
+      "summary": "서남권 의료 인프라 확충을 위해 목포에 500병상 규모의 분원을 건립하는 구상이 나왔습니다. 2033년 개원이 목표지만 병원과의 공식 협의, 재원 및 의료인력 확보 등 과제가 남아 있습니다.",
+      "urls": [
+        "https://www.yna.co.kr/view/AKR20261221030800054",
+        "https://www.namdojournal.com/news/articleView.html?idxno=306296",
+        "https://www.jnilbo.com/news/articleView.html?idxno=90000080840"
+      ]
     },
     {
       "category": "의료기술",
-      "title": "감염병 위기시 200일 내 국산 백신·치료제 확보 추진",
-      "headline": "질병관리청 미래 감염병 위기 대비 200일 내 국산 백신 확보 추진",
-      "summary": "정부는 인공지능을 연구개발 전 과정에 적용하고 방역체계 전반을 고도화할 방침입니다. 폐렴구균과 코로나19 등 팬데믹 백신의 국산화를 지원해 보건 안보 체계를 구축합니다.",
-      "date": "2026-12-22",
-      "source": "yna.co.kr",
-      "url": "https://www.yna.co.kr/view/AKR20261221151100530",
-      "fact_proofs": [
-        {
-          "quote": "(서울=연합뉴스) 김잔디 기자 = 정부가 미래 감염병 위기에 대비해 200일 이내에 국산 백신과 치료제를 확보할 수 있는 신속개발체계를 구축한다."
-        },
-        {
-          "quote": "폐렴구균 백신 등 수입 의존도가 높은 국가 예방접종 백신, 코로나19 등 팬데믹 백신, 생물테러 대비 공공안보 백신의 국산화를 지원할 예정이다."
-        }
-      ],
-      "fact_content_hash": "73cd41fe709e4074"
+      "headline": "감염병 위기 대비 국산 백신·치료제 개발",
+      "summary": "정부는 2027~2031년 감염병 대응 기술개발 전략을 확정하고 위기 시 200일 내 국산 백신·치료제 확보를 목표로 합니다. AI 기반 연구와 백신 임상·개발 지원을 추진할 계획입니다.",
+      "urls": [
+        "https://www.yna.co.kr/view/AKR20261221151100530",
+        "https://biz.newdaily.co.kr/site/data/html/2026/12/21/2026122150405.html",
+        "https://www.newsis.com/view/NISX20261221_0003917974"
+      ]
     },
     {
-      "category": "건강정보",
-      "title": "팬데믹 시 최대 200일 내 국산 백신 확보…AI로 개발 앞당긴다",
-      "headline": "정부가 제4차 국가 감염병 위기대응 기술개발 추진전략을 통해 AI 기반 백신을 신속 개발합니다",
-      "summary": "인공지능 기술을 활용하여 감염병 백신과 치료제 개발 속도를 높이고 기술 주권을 확보합니다. 원헬스 통합 방역 체계를 구축하여 감염병 확산을 억제하고 신속한 실용화를 추진합니다.",
-      "date": "2026-12-22",
-      "source": "newsis.com",
-      "url": "https://www.newsis.com/view/NISX20261221_0003917974",
-      "fact_proofs": [
-        {
-          "quote": "'제4차 국가 감염병 위기대응 기술개발 추진전략' AI 기반 백신·치료제 신속개발…\"기술주권 확보\" 원헬스 통합 방역으로 확산 억제…신속 실용화 [서울=뉴시스] 사진은 코로나 바이러스 백신, 신약 개발."
-        },
-        {
-          "quote": "[email protected] *재판매 및 DB 금지 [세종=뉴시스]제4차 국가 감염병 위기대응 기술개발 추진전략."
-        }
-      ],
-      "fact_content_hash": "df22c87c6507aeab"
+      "category": "보건의료",
+      "headline": "제3기 보건의료 통상자문단 출범",
+      "summary": "보건복지부가 21일 민간위원 10명을 위촉해 의약품·통상법 전문가 등과 협력 체계를 마련했습니다. 자문단은 관세와 비관세장벽 등 해외 통상 문제의 대응 전략을 자문합니다.",
+      "urls": [
+        "https://m.korea.kr/briefing/pressReleaseView.do?newsId=156794743",
+        "https://www.yna.co.kr/view/AKR20261221117300530",
+        "https://www.medipana.com/news/articleView.html?idxno=424719"
+      ]
     }
   ],
   "weather": {
-    "source": "Open-Meteo 참고 예보",
-    "source_url": "https://open-meteo.com/",
     "date": "2026-12-22",
-    "checked": "06:11 KST",
+    "source": "기상청 12/21 17시 예보 보도",
+    "source_url": "https://www.yna.co.kr/view/AKR20261221147300530",
+    "narrative": "전국 대부분 아침 영하권으로 최저 -7~1°C, 낮 최고 4~10°C입니다. 수도권과 대전·세종·충남은 초미세먼지 농도가 나쁠 전망입니다.",
     "cities": {
       "서울": {
-        "lo": -3,
-        "hi": 6,
-        "rain": 2,
-        "condition": "흐림"
+        "lo": 0,
+        "hi": 6
       },
       "대전": {
-        "lo": -4,
-        "hi": 7,
-        "rain": 0,
-        "condition": "구름 조금"
+        "lo": -3,
+        "hi": 7
       },
       "광주": {
-        "lo": -1,
-        "hi": 9,
-        "rain": 0,
-        "condition": "구름 조금"
+        "lo": -2,
+        "hi": 9
       },
       "대구": {
-        "lo": -2,
-        "hi": 7,
-        "rain": 0,
-        "condition": "흐림"
+        "lo": -3,
+        "hi": 8
       },
       "부산": {
         "lo": 0,
-        "hi": 8,
-        "rain": 0,
-        "condition": "흐림"
+        "hi": 9
       }
-    },
-    "narrative": "서울·대구·부산에서는 흐리겠습니다. 주요 도시의 아침 최저기온은 -4℃, 낮 최고기온은 9℃입니다."
+    }
   },
   "market": {
     "KOSPI": {
       "value": 5290.34,
       "date": "2026-12-21",
-      "source": "네이버 증권 종가",
-      "source_url": "https://m.stock.naver.com/api/index/KOSPI/price",
-      "change": 2.7154750625184576
+      "change": 2.72,
+      "source": "한국거래소 종가",
+      "source_url": "https://www.hanyangeconomy.com/news/articleView.html?idxno=80266"
     },
     "KOSDAQ": {
       "value": 759.19,
       "date": "2026-12-21",
-      "source": "네이버 증권 종가",
-      "source_url": "https://m.stock.naver.com/api/index/KOSDAQ/price",
-      "change": 1.6427462111069602
+      "change": 1.64,
+      "source": "한국거래소 종가",
+      "source_url": "https://www.newsis.com/view/NISI20261221_0021575955"
     },
-    "USD/KRW": null,
+    "USD/KRW": {
+      "value": 1332.4,
+      "date": "2026-12-21",
+      "source": "서울 외환시장 주간 종가",
+      "source_url": "https://www.newsis.com/view/NISI20261221_0021575955"
+    },
     "휘발유": {
+      "value": 1814.33,
       "date": "2026-12-21",
       "unit": "원/L",
-      "source": "오피넷 전국 평균",
-      "source_url": "https://www.opinet.co.kr/user/dopospdrg/dopOsPdrgSelect.do",
-      "value": 1812.3
+      "source": "오피넷 전국 평균(08:00 보도 기준)",
+      "source_url": "https://thekoreantoday.com/guro/a/63699"
     },
     "경유": {
+      "value": 1806.16,
       "date": "2026-12-21",
       "unit": "원/L",
-      "source": "오피넷 전국 평균",
-      "source_url": "https://www.opinet.co.kr/user/dopospdrg/dopOsPdrgSelect.do",
-      "value": 1804.52
+      "source": "오피넷 전국 평균(08:00 보도 기준)",
+      "source_url": "https://thekoreantoday.com/guro/a/63699"
     },
     "순금 24K 1돈(살 때/팔 때)": {
       "buy": 693000,
       "sell": 604000,
       "date": "2026-12-21",
       "unit": "원/1돈(3.75g)",
-      "source": "금 시세 코리아 고시 집계",
-      "source_url": "https://goldpricekorea.com/",
-      "vat": "확인 불가"
+      "source": "한국금거래소 고시 기준",
+      "source_url": "https://econ-compass.com/today-gold/",
+      "vat": "살 때 부가세 포함"
     }
   }
 }
