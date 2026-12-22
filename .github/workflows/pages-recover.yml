@@ -52,6 +52,9 @@ jobs:
               break
             fi
           done
+          if ! curl -fsSL --max-time 15 'https://scp8232-sketch.github.io/boram-morning-cardnews/' -o "$tmp/root.html" || ! cmp -s docs/index.html "$tmp/root.html"; then
+            same=false
+          fi
           if [ "$same" = true ]; then
             echo 'ready=false' >> "$GITHUB_OUTPUT"
             echo '오늘자 공개 카드와 저장된 완성본 일치. 재배포 불필요.'
@@ -84,4 +87,5 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+
 

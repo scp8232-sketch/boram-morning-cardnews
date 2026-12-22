@@ -2,8 +2,8 @@ name: 이보람의 평일 아침 카드뉴스
 
 on:
   schedule:
-    # Mon-Fri Seoul 05:10, previous UTC day 20:10
-    - cron: '10 20 * * 0-4'
+    # Mon-Fri Seoul 05:10 and 05:35; reuse completed edition on retry.
+    - cron: '10,35 20 * * 0-4'
   workflow_dispatch:
 
 permissions:
@@ -44,13 +44,21 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           fresh=$(mktemp -d)
-          cp -a docs/. "$fresh/"
+          day=$(TZ=Asia/Seoul date +%F)
+          cp -a "docs/$day" "$fresh/$day"
+          cp docs/index.html "$fresh/index.html"
           saved=false
           for attempt in 1 2 3 4; do
             git fetch origin main
             git reset --hard origin/main
-            cp -a "$fresh/." docs/
-            git add docs/
+            # Reuse a newer completed edition already saved by another recovery.
+            if [ -f "docs/$day/morning.png" ] && [ -f "docs/$day/medical.png" ] && [ -f "docs/$day/morning-preview.jpg" ] && [ -f "docs/$day/medical-preview.jpg" ] && [ -f "docs/$day/index.html" ] && grep -Fq "$day/" docs/index.html; then
+              saved=true; break
+            fi
+            mkdir -p "docs/$day"
+            cp -a "$fresh/$day/." "docs/$day/"
+            cp "$fresh/index.html" docs/index.html
+            git add "docs/$day" docs/index.html
             if git diff --cached --quiet; then saved=true; break; fi
             git commit -m "cards: $(TZ=Asia/Seoul date +%F)"
             if git push origin HEAD:main; then saved=true; break; fi
@@ -84,3 +92,4 @@ jobs:
       - name: GitHub Pages 배포
         id: deployment
         uses: actions/deploy-pages@v4
+

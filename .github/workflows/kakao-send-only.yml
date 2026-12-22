@@ -5,8 +5,8 @@ on:
     workflows: ["이보람의 평일 아침 카드뉴스", "카드뉴스 Pages 배포 복구"]
     types: [completed]
   schedule:
-    # Seoul 06:15, 06:40, 06:55 (previous UTC day 21:15/21:40/21:55)
-    - cron: '15,40,55 21 * * 0-4'
+    # Seoul 06:05, 06:15, 06:25, 06:40, 06:55; completed cards are skipped.
+    - cron: '5,15,25,40,55 21 * * 0-4'
   workflow_dispatch:
 
 permissions:
@@ -75,3 +75,4 @@ jobs:
         if: failure()
         run: |
           echo 'Actions 로그 확인: 오늘자 제작, Pages 공개, Kakao 인증과 발송기록 순서로 확인하세요.'
+
