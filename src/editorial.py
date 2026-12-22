@@ -47,7 +47,7 @@ CATEGORY_TERMS = {
  '건강보험':('건강보험','보험급여','수가','심평원','건보','국민건강보험','본인부담금','의료급여','보험료 환급'),
  '보험제도':('보험','실손','보험금','피보험자','보험약관','GA','손해보험','생명보험'),
  '보건정책':('보건','복지부','의료기관','공공의료','병원','진료','지역의료'),
- '의료기술':('신약','임상','의료기기','바이오','치료제','의약품','진단','식약처','연구'),
+ '의료기술':('신약','임상','의료기기','바이오','치료제','의약품','진단','식약처','줄기세포','치료법','수술'),
  '건강정보':('감염병','건강','질병','예방','독감','백신','감염','질환'),
 }
 NEWS_QUERIES = {
@@ -101,7 +101,18 @@ def topic_matches_title(source_title: str, written: str) -> bool:
         return True   # 정보가 적은 제목은 이 규칙만으로 오류라고 확정하지 않음
     target=normalize(written)
     # 한국어 조사나 활용을 고려해 정규화된 부분 일치를 사용한다.
-    return any(normalize(t) in target for t in terms)
+    return sum(normalize(t) in target for t in set(terms)) >= min(2, len(set(terms)))
+
+
+def category_relevant(category: str, title: str) -> bool:
+    t = compact(title).lower()
+    if category == '생활/문화' and any(x in t for x in ('오늘의 운세','별자리 운세','띠별 운세','사주','타로','SNS 인증샷'.lower())):
+        return False
+    if category in MEDICAL_CATEGORIES:
+        if any(x in t for x in ('드라마','영화','배우','예능','시청률','연예','방송 장면','건강미','여론조사','정당 지지율','운세','개봉','넷플릭스')):
+            return False
+        return any(term.lower() in t for term in CATEGORY_TERMS[category])
+    return True
 
 
 def editorial_priority(a: dict) -> float:
@@ -256,7 +267,7 @@ def fetch_fulltext(url: str) -> str:
         return ''
     soup=BeautifulSoup(r.text,'html.parser')
     ld_json = [node.string or node.get_text() for node in soup.find_all('script', attrs={'type': 'application/ld+json'})]
-    for tag in soup.select('script, style, nav, footer, header, aside, iframe, form, noscript, .ad, .advertisement, .copyright'):
+    for tag in soup.select('script, style, nav, footer, header, aside, iframe, form, noscript, .ad, .advertisement, .copyright, .related, .related-news, .related-articles, .recommend, .recommended, .article-related, .news-related, .popular-news'):
         tag.decompose()
     # 기사 본문 전용 요소 우선, 뉴스/정부 사이트에 흔한 선택자 포함
     selectors=['#articleBodyContents','#articleBody','#article_body','.article_body',
@@ -264,7 +275,7 @@ def fetch_fulltext(url: str) -> str:
         '.news-contents','.viewCont','.view_content','.articleContent',
         '#newsEndContents','#dic_area','#newsct_article','#article',
         '[itemprop="articleBody"]','.article-contents','.article-body',
-        '.news_body','article','main']
+        '.news_body','article']
     candidates=[]
     for css in selectors:
         for node in soup.select(css)[:3]:
@@ -273,10 +284,6 @@ def fetch_fulltext(url: str) -> str:
             text=' '.join(pars) if pars else compact(node.get_text(' ',strip=True))
             if len(normalize(text))>=260: candidates.append(text)
         if candidates: break
-    if not candidates:
-        pars=[compact(x.get_text(' ',strip=True)) for x in soup.select('p')]
-        pars=[p for p in pars if len(normalize(p))>=45]
-        if len(pars)>=3: candidates.append(' '.join(pars[:25]))
     if not candidates:
         # Some publishers expose the article text via schema.org JSON-LD,
         # not paragraphs. This is still the actual published articleBody.
@@ -491,7 +498,8 @@ def _fetch_verified_entries(items: list[dict], category: str, seen_urls: set[str
                 content = future.result()
             except (ValueError, TypeError, requests.RequestException):
                 continue
-            if len(normalize(content)) < 260 or len(evidence_catalog(content)) < 2:
+            if (len(normalize(content)) < 260 or len(evidence_catalog(content)) < 2
+                    or not topic_matches_title(entry['title'], content)):
                 continue
             info = {**entry, 'category': category, 'content':content}
             info['candidate_id'] = hashlib.sha256(entry['url'].encode()).hexdigest()[:12]
@@ -527,7 +535,7 @@ def collect_candidates(categories: tuple[str,...], *, today: date | None=None,
         used = set()
         for item in rows:
             terms = CATEGORY_TERMS.get(category)
-            if terms and not any(term.lower() in item['title'].lower() for term in terms):
+            if not category_relevant(category, item['title']):
                 continue
             max_days = 3 if today.weekday()==0 else 2
             if not is_recent(item['date'],max_days=max_days,now=today):
@@ -607,9 +615,11 @@ def _check_details(item:dict, evidence_source:str, *, number_source:str | None=N
 
 def validate_article(item:dict, source:dict) -> tuple[bool,str]:
     if item.get('candidate_id')!=source.get('candidate_id'):return False,'선택 후보와 근거 자료 불일치'
-    if (source.get('category') in GENERAL_CATEGORIES and
-        not topic_matches_title(source.get('title',''),
-                                compact(item.get('headline',''))+' '+compact(item.get('summary','')))):
+    if not category_relevant(source.get('category',''), source.get('title','')):
+        return False,'원문 제목이 분야와 불일치'
+    if not category_relevant(source.get('category',''), compact(item.get('headline',''))):
+        return False,'작성 제목이 분야와 불일치'
+    if (not topic_matches_title(source.get('title',''), compact(item.get('summary','')))):
         return False,'원문 기사 제목과 작성 원고의 주제가 다름'
     return _check_details(item, source.get('content',''), number_source=' '.join(
         str(source.get(part, '') or '') for part in ('title', 'date', 'content')))
@@ -1013,7 +1023,7 @@ def write_verified_news(candidates:dict[str,list[dict]], *, medical:bool=False) 
                 reason='선택 후보 ID가 입력 원문과 일치하지 않음'
             else:
                 ok,reason=validate_article(item,source)
-                if ok and not medical and any(same_news_event(
+                if ok and any(same_news_event(
                         {'title':source['title'],'headline':item.get('headline',''),'url':source['url']},
                         selected) for selected in approved.values()):
                     ok,reason=False,'이미 다른 분야에 선정된 동일 사건: 다른 기사 필요'
@@ -1092,12 +1102,12 @@ def write_verified_news(candidates:dict[str,list[dict]], *, medical:bool=False) 
         if cat in approved:
             continue
         for candidate in candidates.get(cat, [])[:5]:
-            if not medical and any(same_news_event(candidate, other) for other in approved.values()):
+            if any(same_news_event(candidate, other) for other in approved.values()):
                 continue
             fallback = _safe_extractive_fallback(candidate)
             if fallback is None:
                 continue
-            if not medical and any(same_news_event(
+            if any(same_news_event(
                     {'title':candidate['title'],'headline':fallback['headline'],'url':candidate['url']},
                     other) for other in approved.values()):
                 continue
@@ -1126,7 +1136,7 @@ def write_verified_news(candidates:dict[str,list[dict]], *, medical:bool=False) 
     for cat in intended:
         if cat in approved: continue
         for candidate in candidates.get(cat,[])[:5]:
-            if not medical and any(same_news_event(candidate,other) for other in approved.values()):
+            if any(same_news_event(candidate,other) for other in approved.values()):
                 continue
             try:
                 fixed=_narrow_ai_repair(key,candidate)
@@ -1135,7 +1145,7 @@ def write_verified_news(candidates:dict[str,list[dict]], *, medical:bool=False) 
             if fixed is None:
                 print(f'[근거 2문장 재작성 불가] {cat}: 후보의 완결 사실 근거 부족 또는 재작성 검증 탈락', flush=True)
                 continue
-            if not medical and any(same_news_event(
+            if any(same_news_event(
                     {'title':candidate['title'],'headline':fixed['headline'],'url':candidate['url']},
                     other) for other in approved.values()):
                 continue
@@ -1174,6 +1184,9 @@ def _topic_family(item: dict) -> str:
     title=normalize(str(item.get('title',''))+' '+str(item.get('headline','')))
     if '수능' in title and any(x in title for x in ('부정행위','ai','인공지능','스마트안경')):
         return '수능-ai-부정행위'
+    if '인플루엔자' in title or '독감' in title:
+        if any(x in title for x in ('백신','예방접종','접종')):
+            return '독감-예방접종'
     if '전세사기' in title:
         return '전세사기'
     if '의대정원' in title or ('의과대학' in title and '정원' in title):
@@ -1212,3 +1225,4 @@ def build_news() -> tuple[list[dict],list[dict]]:
     general=write_verified_news(collect_candidates(GENERAL_CATEGORIES),medical=False)
     med=write_verified_news(collect_candidates(MEDICAL_CATEGORIES),medical=True)
     return general, med
+

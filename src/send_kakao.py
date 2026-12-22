@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import time
 from urllib.parse import urljoin
 from zoneinfo import ZoneInfo
@@ -72,17 +73,18 @@ def refreshed_access_token() -> str:
     return access
 
 
-def wait_page(url: str) -> None:
+def wait_page(url: str, local: Path) -> None:
+    expected = hashlib.sha256(local.read_bytes()).digest()
     for attempt in range(5):
         try:
-            response = requests.get(url, timeout=20)
-            if response.status_code == 200 and response.headers.get('Content-Type', '').startswith('image/'):
+            response = requests.get(url, headers={'Cache-Control': 'no-cache'}, timeout=(8, 15))
+            if response.status_code == 200 and response.headers.get('Content-Type', '').startswith('image/') and hashlib.sha256(response.content).digest() == expected:
                 return
         except requests.RequestException:
             pass
         if attempt != 4:
             time.sleep(10)
-    raise RuntimeError('GitHub Pages 이미지가 공개되지 않았습니다. Pages 설정과 배포 기록을 확인하세요.')
+    raise RuntimeError('GitHub Pages 이미지가 저장된 원본과 일치하지 않습니다. 발송 중단.')
 
 
 def send_one(token: str, title: str, image_url: str, original_url: str, date: str) -> None:
@@ -116,7 +118,10 @@ def send_one(token: str, title: str, image_url: str, original_url: str, date: st
         raise RuntimeError('카카오 메시지 API 응답을 받지 못했습니다.')
     if response.status_code != 200:
         raise RuntimeError(f'카카오 메시지 발송 실패: HTTP {response.status_code}. 제품 링크 도메인/동의항목을 확인하세요.')
-    if response.json().get('result_code') != 0:
+    result = response.json().get('result_code')
+    if result is None:
+        raise ValueError('카카오 API 성공 코드 누락: 결과 불명')
+    if result != 0:
         raise RuntimeError('카카오 API 응답이 발송 성공 코드가 아닙니다.')
 
 
@@ -141,6 +146,32 @@ def generated_card_date() -> str:
                 raise RuntimeError(f'발행 파일이 없습니다: {published}/{name}')
     print(f'발행 날짜 확인: {published} (현재 한국 시간과 달라도 생성된 카드 날짜를 사용합니다)')
     return published
+
+
+def persist_delivery_state() -> None:
+    """Durable checkpoint before transmission: interruption must not cause a resend."""
+    if os.environ.get('GITHUB_ACTIONS') != 'true':
+        return
+    paths = ['data/sent.json']
+    if TOKEN_FILE.exists():
+        paths.append('data/kakao_refresh.enc')
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=ROOT, check=True,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    git('add', *paths)
+    if subprocess.run(['git', 'diff', '--cached', '--quiet'], cwd=ROOT).returncode == 0:
+        return
+    git('commit', '-m', 'security: checkpoint Kakao delivery state')
+    for attempt in range(3):
+        try:
+            git('push', 'origin', 'HEAD:main')
+            return
+        except subprocess.CalledProcessError:
+            if attempt == 2:
+                break
+            git('pull', '--rebase', 'origin', 'main')
+            time.sleep(3)
+    raise RuntimeError('발송 상태 저장 실패: 메시지 호출 보류 또는 결과 확인 필요')
 
 
 def main():
@@ -177,29 +208,45 @@ def main():
         raise RuntimeError('결과 미확인 기록 형식 오류')
     if known_cards - completed <= set(unresolved):
         raise RuntimeError('이전 전송 결과 불명. API 성공 여부 확인 전 재발송 보류')
+    folder = ROOT / 'docs' / date
+    verified = {}
+    for key in sorted(known_cards - completed - set(unresolved)):
+        urls = []
+        for name in (f'{key}.png', f'{key}-preview.jpg'):
+            local = folder / name
+            version = hashlib.sha256(local.read_bytes()).hexdigest()[:16]
+            url = urljoin(base.rstrip('/')+'/', f'{date}/{name}') + '?v=' + version
+            wait_page(url, local)
+            urls.append(url)
+        verified[key] = urls
+
+    def checkpoint():
+        day_record['unconfirmed'] = unresolved
+        sent[date] = day_record
+        SENT_FILE.parent.mkdir(parents=True, exist_ok=True)
+        SENT_FILE.write_text(json.dumps(sent, ensure_ascii=False, indent=2)+'\\n', encoding='utf-8')
+        persist_delivery_state()
+
     token = refreshed_access_token()
-    for key, title in [('morning', '이보람의 MORNING POST'), ('medical', '보험·의료 브리핑')]:
+    for key, title in [('morning', '이보람의 MORNING POST'), ('medical', '이보람의 보험·의료 브리핑')]:
         if key in completed or key in unresolved:
             continue
-        original_url = urljoin(base.rstrip('/')+'/', f'{date}/{key}.png')
-        preview_url = urljoin(base.rstrip('/')+'/', f'{date}/{key}-preview.jpg')
-        wait_page(original_url)
-        wait_page(preview_url)
+        original_url, preview_url = verified[key]
+        unresolved[key] = os.environ.get('GITHUB_RUN_ID','unknown')
+        checkpoint()
         try:
             send_one(token, title, preview_url, original_url, date)
         except (requests.RequestException, ValueError, AttributeError):
-            unresolved[key] = os.environ.get('GITHUB_RUN_ID','unknown')
-            day_record['unconfirmed'] = unresolved
-            sent[date] = day_record
-            SENT_FILE.parent.mkdir(parents=True, exist_ok=True)
-            SENT_FILE.write_text(json.dumps(sent, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
             print(f'::error::{key} 발송 결과 불명. 확인 전 자동 재시도 차단', flush=True)
             continue
+        except RuntimeError:
+            unresolved.pop(key, None)
+            checkpoint()
+            raise
         completed.add(key)
+        unresolved.pop(key, None)
         day_record[delivery_id] = sorted(completed)
-        sent[date] = day_record
-        SENT_FILE.parent.mkdir(parents=True, exist_ok=True)
-        SENT_FILE.write_text(json.dumps(sent, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+        checkpoint()
         print(f'{title} 발송 API 성공 ({delivery_id})')
     if completed != known_cards:
         raise RuntimeError('발송 결과 미확인 카드가 있습니다. 중복 방지를 위해 확인이 필요합니다.')
@@ -208,3 +255,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+
