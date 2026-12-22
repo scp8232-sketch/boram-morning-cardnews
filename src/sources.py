@@ -345,27 +345,53 @@ def index_close(code):
         return yahoo_last_two({'KOSPI':'^KS11','KOSDAQ':'^KQ11'}[code])
 
 
+def parse_session_fx(title: str, body: str) -> float | None:
+    """Only explicitly labelled daytime close, corroborated by the headline."""
+    for sentence in re.split(r'(?<![0-9])[.]|[\n]', body):
+        if not re.search(r'주간\s*(?:거래|종가|장)|오후\s*3시\s*30분|15:30', sentence):
+            continue
+        if not re.search('환율|달러', sentence) or '야간' in sentence:
+            continue
+        for match in re.finditer(r'(?<![\d,.])(\d{1,2},?\d{3}(?:\.\d{1,2})?)\s*원[^.!?]{0,36}(?:마감|마쳤|거래를 마|장을 마|종료|거래를 끝)', sentence):
+            digits = match[1].replace(',', '')
+            title_values = [v.replace(',', '') for v in re.findall(r'\d{1,2},?\d{3}(?:\.\d{1,2})?(?=\s*원)', title)]
+            value = float(digits)
+            if 500 < value < 3000 and any(float(tv) == value for tv in title_values):
+                return value
+    return None
+
+
 def session_fx():
-    """Look for a dated daytime close, never label an offshore quote as Seoul close."""
+    """Search several publishers; never substitute an offshore, opening or stale quote."""
     from .editorial import feed_articles, fetch_fulltext, _decode_google_rows
     day = previous_weekday()
     try:
-        query = quote('원 달러 환율 주간 종가 마감 when:4d')
-        rows = feed_articles('https://news.google.com/rss/search?q='+query+'&hl=ko&gl=KR&ceid=KR:ko')
-        rows = [r for r in rows if r['date']==day and '환율' in r['title']
-                and '야간' not in r['title'] and '마감' in r['title']]
-        direct = [r for r in feed_articles('https://www.yna.co.kr/rss/economy.xml')
-                  if r['date']==day and '환율' in r['title'] and '야간' not in r['title']]
-        for row in direct[:3] + _decode_google_rows(rows, limit=4):
+        rows = []
+        for phrase in ('원 달러 환율 주간 거래 마감 when:4d',
+                       '원달러 환율 종가 오후 3시 30분 when:4d'):
+            query = quote(phrase)
+            rows.extend(feed_articles('https://news.google.com/rss/search?q='+query+'&hl=ko&gl=KR&ceid=KR:ko'))
+        direct = []
+        for feed in ('https://www.yna.co.kr/rss/economy.xml',
+                     'https://www.newsis.com/RSS/economy.xml',
+                     'https://www.newsis.com/RSS/bank.xml'):
+            direct.extend(feed_articles(feed))
+        def eligible(row):
+            return row['date']==day and '환율' in row['title'] and not any(
+                term in row['title'] for term in ('야간','개장','출발','역외'))
+        direct = [r for r in direct if eligible(r)]
+        rows = [r for r in rows if eligible(r)]
+        ordered = lambda seq: sorted(seq, key=lambda r: any(t in r['title'] for t in ('마감','종가','주간')), reverse=True)
+        entries = ordered(direct)[:8] + _decode_google_rows(ordered(rows), limit=10)
+        seen=set()
+        for row in entries:
+            if row['url'] in seen:
+                continue
+            seen.add(row['url'])
             body = fetch_fulltext(row['url'])
-            for sentence in re.split(r'(?<![0-9])[.]|[\n]', body):
-                if not re.search(r'주간\s*(?:거래|종가)|오후\s*3시\s*30분|15:30', sentence):
-                    continue
-                if not re.search('환율|달러',sentence) or '야간' in sentence:
-                    continue
-                match = re.search(r'(?<![\d,.])(\d,?\d{3}(?:\.\d{1,2})?)원(?:에|으로|으로서|을|에서|으로)?[^.]{0,18}(?:마감|마쳤|마쳤다|거래를 마|장을 마)',sentence)
-                if match and match[1].replace(',','') in row['title'].replace(',',''):
-                    return dict(value=float(match[1].replace(',','')),date=day,source='서울 주간 종가',source_url=row['url'])
+            value = parse_session_fx(row['title'], body)
+            if value is not None:
+                return dict(value=value,date=day,unit='원/USD',source='서울 주간 종가',source_url=row['url'])
     except (requests.RequestException, KeyError, TypeError, ValueError, IndexError, RuntimeError):
         pass
     return None
@@ -395,3 +421,4 @@ def market_data() -> dict:
         if not result[key]:
             print('::warning::기준일 시세 확인 불가 - '+key)
     return result
+
