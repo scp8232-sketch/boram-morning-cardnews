@@ -224,7 +224,7 @@ def main():
         day_record['unconfirmed'] = unresolved
         sent[date] = day_record
         SENT_FILE.parent.mkdir(parents=True, exist_ok=True)
-        SENT_FILE.write_text(json.dumps(sent, ensure_ascii=False, indent=2)+'\\n', encoding='utf-8')
+        SENT_FILE.write_text(json.dumps(sent, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
         persist_delivery_state()
 
     token = refreshed_access_token()
