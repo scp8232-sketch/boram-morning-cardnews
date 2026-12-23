@@ -189,10 +189,9 @@
     ]
   },
   "2026-12-24": {
-    "unconfirmed": {
-      "medical": "51441428039"
-    },
+    "unconfirmed": {},
     "daily": [
+      "medical",
       "morning"
     ]
   }
