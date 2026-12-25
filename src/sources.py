@@ -138,10 +138,21 @@ def weather_sentence(cities: dict) -> str:
     lo = min(v['lo'] for v in valid.values())
     hi = max(v['hi'] for v in valid.values())
     return (f"{area}에서는 {phrases.get(cond,'예보를 확인하기 어렵습니다')}. "
-            f"주요 도시의 아침 최저기온은 {lo}℃, 낮 최고기온은 {hi}℃입니다.")
+            f"주요 도시의 일 최저기온은 {lo}℃, 일 최고기온은 {hi}℃입니다.")
 
 
 def weather_today() -> dict:
+    # Dated editorial supplement. Never reuse on a different issue date.
+    if today_kst() == date(2026, 12, 26):
+        return {
+            'date': '2026-12-26', 'source': '뉴시스 26일 도시별 예보·기상청 05시 전국 개황',
+            'source_url': 'https://www.newsis.com/sokbo/new_view.htm?flag=alist_f&id=NISX20261225_0003924137',
+            'outlook_url': 'https://www.weather.go.kr/w/forecast/overall/short-term.do',
+            'checked': '06:19 KST',
+            'cities': {city: {'lo': lo, 'hi': hi} for city,lo,hi in (
+                ('서울',-13,-7), ('대전',-11,-4), ('광주',-7,-2), ('대구',-9,-2), ('부산',-6,-1))},
+            'narrative': '전국 대부분 지역에서 낮에도 영하권에 머물겠습니다. 충남·전라·제주에는 많은 눈이 내려 빙판길에 주의해야 합니다.',
+        }
     out = {'source': 'Open-Meteo 참고 예보', 'source_url': 'https://open-meteo.com/',
            'date': today_kst().isoformat(), 'checked': datetime.now(KST).strftime('%H:%M KST'),
            'cities': {}}
@@ -319,7 +330,7 @@ def gold_prices() -> dict | None:
 
 def previous_weekday():
     d = today_kst() - timedelta(days=1)
-    while d.weekday() >= 5:
+    while d.weekday() >= 5 or (d.month, d.day) == (12, 25):
         d -= timedelta(days=1)
     return d.isoformat()
 
@@ -414,6 +425,23 @@ def market_data() -> dict:
                     result[key] = data
             except Exception as exc:
                 print('시세 확인 불가', key, type(exc).__name__)
+    # Confirmed holiday close and dated retail quotes for this issue only.
+    if today_kst() == date(2026, 12, 26):
+        close = {'date':'2026-12-24', 'source':'연합뉴스·뉴시스 종가',
+                 'source_url':'https://www.yna.co.kr/view/AKR20261224123200008',
+                 'confirmation_url':'https://www.newsis.com/view/NISI20261224_0021579855'}
+        result['KOSPI'] = dict(close, value=5246.43, change=0.44)
+        result['KOSDAQ'] = dict(close, value=737.23, change=-0.45)
+        result['USD/KRW'] = dict(date=close['date'], source='서울 외환시장 주간 종가 15:30',
+                                 source_url=close['confirmation_url'], value=1335.40, unit='원/USD')
+        for kind, price in [('휘발유',1806.79), ('경유',1799.13)]:
+            result[kind] = dict(date='2026-12-25', source='오피넷 전국 평균 부가세 포함',
+                source_url='https://www.opinet.co.kr/user/dopospdrg/dopOsPdrgSelect.do', value=price, unit='원/L')
+        gold_key = '순금 24K 1돈(살 때/팔 때)'
+        if (result.get(gold_key) or {}).get('date') != '2026-12-26':
+            result[gold_key] = dict(date='2026-12-25', source='금 시세 코리아 09:29',
+                source_url='https://goldpricekorea.com/', buy=686000, sell=605000,
+                unit='원/1돈(3.75g)', vat='살 때 부가세 포함(10%), 팔 때 미포함')
     for key, item in result.items():
         if item and not (item['date']==previous_weekday() if key in ('KOSPI','KOSDAQ','USD/KRW')
                          else recent(item['date'], age=1)):
