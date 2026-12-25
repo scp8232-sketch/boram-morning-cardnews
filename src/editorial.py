@@ -106,6 +106,8 @@ def topic_matches_title(source_title: str, written: str) -> bool:
 
 def category_relevant(category: str, title: str) -> bool:
     t = compact(title).lower()
+    if re.search(r'(?<![가-힣])운세|(?:오늘의?|별자리|띠별|주간|금주|내일의?)\s*운세|오늘의\s*별자리|타로점|띠별점', t):
+        return False
     if category == '생활/문화' and any(x in t for x in ('오늘의 운세','별자리 운세','띠별 운세','사주','타로','SNS 인증샷'.lower())):
         return False
     if category in MEDICAL_CATEGORIES:
@@ -515,11 +517,13 @@ def collect_candidates(categories: tuple[str,...], *, today: date | None=None,
     out = {}
     from pathlib import Path
     seen_urls: set[str] = set()
+    recent_stories = []
     for delta in range(1,5):
         issue = Path(__file__).resolve().parents[1]/'docs'/(today-timedelta(days=delta)).isoformat()/'verification.json'
         if issue.is_file():
             previous=json.loads(issue.read_text(encoding='utf-8'))
             for item in previous.get('articles',[])+previous.get('medical',[]):
+                recent_stories.append(item)
                 if item.get('url'):
                     seen_urls.add(item['url'])
     for category in categories:
@@ -557,6 +561,8 @@ def collect_candidates(categories: tuple[str,...], *, today: date | None=None,
                 continue
             if len(normalize(item['title'])) < 15:
                 continue
+            if any(same_news_event(item, old) for old in recent_stories):
+                continue
             plausible.append(item)
             used.add(item['url'])
         # 제목 기준 1차 순위 뒤에 원문을 수집해 높은 가치의 기사에 검증 예산을 사용한다.
@@ -574,6 +580,8 @@ def collect_candidates(categories: tuple[str,...], *, today: date | None=None,
                     seen_urls | {x['url'] for x in enriched},trials=14)
         # Keep source diversity: score clear real facts, then publication date.
         enriched.sort(key=lambda x: (x['date'],candidate_score(x,today)), reverse=True)
+        if category == '사회':
+            enriched.sort(key=lambda x: editorial_priority(x), reverse=True)
         out[category] = enriched[:max_per_category]
         print(f'[원문 수집] {category}: RSS/검색 {len(rows)}건, 날짜·제목 필터 {len(plausible)}건, '
               f'언론사 직접 링크 {len(publishers)}건, Google 링크 복원 {decoded_count}건, '
@@ -1077,15 +1085,16 @@ def write_verified_news(candidates:dict[str,list[dict]], *, medical:bool=False) 
             reasons[cat]='원문 전문과 사실 근거가 확인된 기사 후보가 없음'
             print(f'[분야별 재시도 불가] {cat}: 검증 가능한 원문 후보 0건',flush=True)
             continue
-        for attempt, candidate in enumerate(options[:5],1):
+        for attempt, candidate in enumerate(options[:10],1):
             if cat in approved:break
             note=reasons.get(cat,'일괄 요청에서 분야 누락')
             # Give the model all and only the facts of this one article;
             # explicit output is still verified with actual downloaded text.
-            request_note={cat:(f'{note}. 반드시 {cat} 분야 1건을 검토하여 '
+            anchors = [t for t in headline_topic_terms(candidate['title']) if len(t)>=3 and normalize(t) in normalize(candidate['content'])]
+            request_note={cat:(f'제목과 본문에 공통으로 등장하는 핵심어 {anchors[:10]} 중 2개 이상을 사실에 맞게 summary 두 문장 안에 자연스럽게 보존하세요. 다른 기사나 관련기사 문단을 섞지 마세요. ' + (f'{note}. 반드시 {cat} 분야 1건을 검토하여 '
                 '원문 근거 2개가 있으면 정확히 1건만 반환하세요. '
-                '근거가 없으면 빈 목록을 반환하세요. 다른 분야 기사는 선택하지 마세요.')}
-            print(f'[분야별 단독 재검증] {cat}: 후보 {attempt}/{min(5,len(options))}',flush=True)
+                '근거가 없으면 빈 목록을 반환하세요. 다른 분야 기사는 선택하지 마세요.'))}
+            print(f'[분야별 단독 재검증] {cat}: 후보 {attempt}/{min(10,len(options))}',flush=True)
             try:
                 accept_result(_call_gemini(key,[candidate],(cat,),repair_notes=request_note),(cat,))
             except handled_errors as exc:
@@ -1222,7 +1231,7 @@ def has_duplicate_topics(articles: list[dict]) -> bool:
 
 
 def build_news() -> tuple[list[dict],list[dict]]:
-    general=write_verified_news(collect_candidates(GENERAL_CATEGORIES),medical=False)
+    general=write_verified_news(collect_candidates(GENERAL_CATEGORIES, max_per_category=10),medical=False)
     med=write_verified_news(collect_candidates(MEDICAL_CATEGORIES),medical=True)
     return general, med
 
