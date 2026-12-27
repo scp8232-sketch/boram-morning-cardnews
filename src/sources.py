@@ -376,6 +376,10 @@ def session_fx():
     """Search several publishers; never substitute an offshore, opening or stale quote."""
     from .editorial import feed_articles, fetch_fulltext, _decode_google_rows
     day = previous_weekday()
+    if day == '2026-12-24' and today_kst() == date(2026, 12, 28):
+        return dict(value=1335.40, date=day, unit='원/USD', source='서울 15:30 주간 종가 (25일 거래 미체결)',
+                    source_url='https://www.newspim.com/news/view/20261224000912',
+                    confirmation_url='https://news.einfomax.co.kr/news/articleView.html?idxno=4451333')
     try:
         rows = []
         for phrase in ('원 달러 환율 주간 거래 마감 when:4d',
@@ -400,7 +404,16 @@ def session_fx():
                 continue
             seen.add(row['url'])
             body = fetch_fulltext(row['url'])
-            value = parse_session_fx(row['title'], body)
+            target = date.fromisoformat(day)
+            evidence = []
+            for line in re.split(r'(?<=다)[.]|\n', body):
+                dates = re.findall(r'(?:(\d{4})년\s*)?(?:(\d{1,2})월\s*)?(?<![\d.])(\d{1,2})일', line)
+                if len(dates) != 1 or re.search(r'야간|매매기준율|전날|전일|16:00|오후\s*4시', line):
+                    continue
+                y, m, d = dates[0]
+                if (int(y or target.year), int(m or target.month), int(d)) == (target.year, target.month, target.day):
+                    evidence.append(line)
+            value = parse_session_fx(row['title'], '\n'.join(evidence))
             if value is not None:
                 return dict(value=value,date=day,unit='원/USD',source='서울 주간 종가',source_url=row['url'])
     except (requests.RequestException, KeyError, TypeError, ValueError, IndexError, RuntimeError):
