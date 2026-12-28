@@ -45,10 +45,10 @@ FEEDS = {
 }
 CATEGORY_TERMS = {
  '건강보험':('건강보험','보험급여','수가','심평원','건보','국민건강보험','본인부담금','의료급여','보험료 환급'),
- '보험제도':('보험','실손','보험금','피보험자','보험약관','GA','손해보험','생명보험'),
+ '보험제도':('보험','실손','보험금','피보험자','보험약관','판매수수료','유지관리수수료','보험대리점','손해보험','생명보험'),
  '보건정책':('보건','복지부','의료기관','공공의료','병원','진료','지역의료'),
  '의료기술':('신약','임상','의료기기','바이오','치료제','의약품','진단','식약처','줄기세포','치료법','수술'),
- '건강정보':('감염병','건강','질병','예방','독감','백신','감염','질환'),
+ '건강정보':('감염병','건강','질병','예방','독감','백신','감염','질환','증상','혈뇨','단백뇨','신병증','투석','weekend 헬스'),
 }
 NEWS_QUERIES = {
  '정치':'국회 대통령 정부정책 site:president.go.kr OR site:yna.co.kr when:3d',
@@ -79,7 +79,7 @@ ECON_US = ('미국 증시', '뉴욕 증시', '뉴욕증시', '나스닥', 's&p',
 ECON_OTHER_MARKETS = ('대만 증시', '대만 주식', '타이베이 증시', '자취안',
                       '일본 증시', '닛케이', '중국 증시', '상하이 증시', '유럽 증시')
 LIFE_USEFUL = ('교통', '지하철', '버스', '요금', '환급', '지원금', '소비자', '피해',
-               '주거', '전세', '월세', '주택', '교육', '학교', '안전', '화재',
+               '주거', '전세', '월세', '공공주택', '주택청약', '환불', '청약철회', '할인', '리콜', '무료입장', '소비자보호', '구매취소', '회원탈퇴', '교육', '학교', '안전', '화재',
                '식품', '식중독', '예방접종', '신청', '생활비', '난방비', '통신비')
 LIFE_EVENTS = ('전시', '공연', '축제', '미술관', '음악회', '언론공개회', '개막', '포럼', '세미나', '심포지엄')
 TOPIC_STOPWORDS = {'오늘','어제','내일','정부','한국','국내','사회','경제','정치','국제',
@@ -110,10 +110,15 @@ def category_relevant(category: str, title: str) -> bool:
         return False
     if category == '생활/문화' and any(x in t for x in ('오늘의 운세','별자리 운세','띠별 운세','사주','타로','SNS 인증샷'.lower())):
         return False
+    if category == '생활/문화':
+        if re.search(r'매입 후|배우 |가수 |연예인|방송인|아이돌|평대|집들이|공개한', t) and re.search(r'단독주택|펜트하우스|고급빌라|고급 빌라|대저택|아파트 공개|자택 공개|신혼집|억대 저택', t):
+            return False
+        if re.search(r'연예인|배우 |가수 |방송인|아이돌', t) and re.search(r'재산 공개|재력 과시|사생활|열애설|집 공개|시세차익', t):
+            return False
     if category in MEDICAL_CATEGORIES:
         if any(x in t for x in ('드라마','영화','배우','예능','시청률','연예','방송 장면','건강미','여론조사','정당 지지율','운세','개봉','넷플릭스')):
             return False
-        return any(term.lower() in t for term in CATEGORY_TERMS[category])
+        return any(term.lower() in t for term in CATEGORY_TERMS[category]) or bool(category == '보험제도' and re.search(r'\bga(?:업계|협회|설계사|\b)', t))
     return True
 
 
@@ -138,6 +143,10 @@ def editorial_priority(a: dict) -> float:
     elif category=='사회':
         if any(x in title for x in ('안전','범죄','학교','교육','교통','사고','복지','대응','피해')):
             value+=16
+        if any(x in title for x in ('충돌','인명피해','추징','판결','피해 예방')): value+=16
+        if any(x in title for x in ('인물 포커스','인물탐방','인물 탐방')): value-=40
+    elif category in MEDICAL_CATEGORIES:
+        if any(x in title for x in ('보험금','실손','판매수수료','분급제','상급종합병원','본인부담','급여','치료비','초기 증상','투석')): value+=32
     elif category=='국제':
         if any(x in title for x in ('전쟁','휴전','협상','제재','외교','무역','안보','국제유가')):
             value+=14
@@ -535,6 +544,15 @@ def collect_candidates(categories: tuple[str,...], *, today: date | None=None,
         from urllib.parse import quote
         rows += feed_articles('https://news.google.com/rss/search?q='+quote(NEWS_QUERIES[category])
                               + '&hl=ko&gl=KR&ceid=KR:ko')
+        focus = {
+            '생활/문화': '환불 OR 소비자보호 OR 교통비 OR 지원금 OR 무료입장 OR 리콜 when:3d',
+            '사회': '충돌 OR 피해예방 OR 판결 OR 해경 site:news1.kr when:3d',
+            '보험제도': '(판매수수료 OR 실손 OR 보험금 OR 분급제) (site:insjournal.co.kr OR site:fntimes.com) when:3d',
+            '보건정책': '상급종합병원 OR 진료비 OR 건강보험 site:mohw.go.kr when:3d',
+            '건강정보': '"Weekend 헬스" OR 치료비 OR 증상 site:fnnews.com when:3d',
+        }.get(category)
+        if focus:
+            rows += feed_articles('https://news.google.com/rss/search?q='+quote(focus)+'&hl=ko&gl=KR&ceid=KR:ko')
         plausible = []
         used = set()
         for item in rows:
@@ -573,14 +591,14 @@ def collect_candidates(categories: tuple[str,...], *, today: date | None=None,
         googles = sorted([a for a in plausible if _is_google_news_url(a['url'])],
                          key=lambda a:(editorial_priority({**a,'category':category}),a['date']), reverse=True)
         decoded_count = 0
-        if len(enriched) < max_per_category and googles:
-            decoded = _decode_google_rows(googles,limit=14)
+        if googles and (focus or len(enriched) < max_per_category):
+            decoded = _decode_google_rows(googles,limit=14 if len(enriched) < max_per_category else 5)
             decoded_count = len(decoded)
             enriched += _fetch_verified_entries(decoded,category,
                     seen_urls | {x['url'] for x in enriched},trials=14)
         # Keep source diversity: score clear real facts, then publication date.
         enriched.sort(key=lambda x: (x['date'],candidate_score(x,today)), reverse=True)
-        if category == '사회':
+        if category in ('사회','생활/문화') or category in MEDICAL_CATEGORIES:
             enriched.sort(key=lambda x: editorial_priority(x), reverse=True)
         out[category] = enriched[:max_per_category]
         print(f'[원문 수집] {category}: RSS/검색 {len(rows)}건, 날짜·제목 필터 {len(plausible)}건, '
@@ -680,7 +698,7 @@ summary는 공백과 문장부호를 포함해 기본 70~110자로 작성하되,
 헤드라인에서 핵심 결과를 전달하고 요약은 제목에 없는 배경·조치·수치·영향 등 새로운 사실을 전달합니다. 이미 제목에 담긴 사건 설명을 되풀이하지 마세요. 본문은 반드시 사실이 담긴 자연스러운 두 문장으로 쓰고 각각 합니다, 됩니다, 습니다 등 격식체로 끝내세요. 군부대 위문 방문 등 동음이의어를 문맥에 맞게 교정하세요.
 사실이 부족할 때는 분량을 채우려고 관용구를 붙이지 말고, 같은 카테고리의 다른 후보를 사용하세요.
 ‘논의가 이어집니다’, ‘추가 발표를 확인해야 합니다’, ‘중요합니다’, ‘관심이 높습니다’처럼 새 사실이 없는 문장은 절대 금지합니다.
-맞춤법, 조사, 문장 호응을 검토하고 동일 명사의 불필요한 반복을 줄이세요. 고유명사·전시명·정책명은 원문 표기를 보존하고 작품·전시 제목에는 따옴표를 사용하세요. 본문의 서술 문장은 '~습니다'체로 마무리하세요. 제목은 자연스러운 명사형을 권장합니다. 기사 제목과 본문이 같은 뜻을 반복하는 경우 새로운 사실로 교체하세요. 전시·포럼 안내는 국민 생활에 직접적인 효용이 없으면 생활/문화 분야의 다른 기사를 우선하세요. 출처명·신문사명·기사 날짜를 본문 아래에 쓰지 마세요. 헤드라인을 본문 첫머리에 다시 붙이지 마세요.
+맞춤법, 조사, 문장 호응을 검토하고 동일 명사의 불필요한 반복을 줄이세요. 고유명사·전시명·정책명은 원문 표기를 보존하고 작품·전시 제목에는 따옴표를 사용하세요. 본문의 서술 문장은 '~습니다'체로 마무리하세요. 제목은 자연스러운 명사형을 권장합니다. 기사 제목과 본문이 같은 뜻을 반복하는 경우 새로운 사실로 교체하세요. 생활/문화는 연예인 주택·재산·사생활을 제외하고 소비자 권리, 교통, 지원 신청 등 실용 정보를 우선하세요. 주목받는다는 식의 문장 대신 원문에 있는 변화의 이유와 대상, 적용 시점이나 이용 방법을 구체적으로 쓰세요. 전시·포럼 안내는 국민 생활에 직접적인 효용이 없으면 생활/문화 분야의 다른 기사를 우선하세요. 출처명·신문사명·기사 날짜를 본문 아래에 쓰지 마세요. 헤드라인을 본문 첫머리에 다시 붙이지 마세요.
 정치·의료 정책에서 제안/검토/발표/확정/시행을 혼동하지 마세요. 신약은 연구/비임상/임상/허가/급여를 구분하세요.
 수치를 쓰려면 원문의 숫자 표기를 그대로 쓰고 새로운 수치·기간·일정을 만들어내지 마세요.
 원문 전체를 그대로 붙여 넣지 않고 관련 근거 문장만 압축해 evidence_catalog에 제시했습니다. 이 자료는 기사 원문에서 그대로 추출한 사실입니다.
