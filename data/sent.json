@@ -252,7 +252,9 @@
     ]
   },
   "2027-01-02": {
-    "unconfirmed": {},
+    "unconfirmed": {
+      "medical": "53201313200"
+    },
     "daily": [
       "morning"
     ]
